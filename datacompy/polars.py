@@ -727,6 +727,15 @@ class PolarsCompare(BaseCompare):
         None
             When the column being requested is not an intersecting column between dataframes.
         """
+        if (
+            not self.only_join_columns()
+            and column not in self.join_columns
+            and f"{column}_match" not in self.intersect_rows.columns
+        ):
+            LOG.error(
+                f"Column: {column} is not an intersecting column. No mismatches can be generated."
+            )
+            return None
         mismatch_df = self._get_mismatch(column, for_display).collect()
         sample_count = min(sample_count, mismatch_df.height)
         return mismatch_df.sample(sample_count)
