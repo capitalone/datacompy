@@ -3238,3 +3238,11 @@ def test_sample_mismatches_for_report_matches_sample_mismatch():
     ]
     for got, want in zip(batched, expected, strict=True):
         assert_frame_equal(got.sort("id"), want.sort("id"))
+
+
+
+def test_identical_dataframe_names_raise():
+    df1 = pl.DataFrame({"a": [1, 2], "b": [1, 2]})
+    df2 = pl.DataFrame({"a": [1, 2], "b": [1, 3]})
+    with pytest.raises(ValueError, match="df1_name and df2_name must be different"):
+        PolarsCompare(df1, df2, join_columns="a", df1_name="same", df2_name="same")

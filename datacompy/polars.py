@@ -34,6 +34,7 @@ from datacompy.base import (
     ColumnStat,
     get_column_tolerance,
     temp_column_name,
+    validate_dataframe_names,
     validate_tolerance_parameter,
 )
 from datacompy.comparator import (
@@ -130,6 +131,7 @@ class PolarsCompare(BaseCompare):
         custom_comparators: List[BaseComparator] | None = None,
         symmetric_tolerance: bool = False,
     ) -> None:
+        validate_dataframe_names(df1_name, df2_name)
         self.cast_column_names_lower = cast_column_names_lower
         self.custom_comparators = custom_comparators or []
         self.symmetric_tolerance = symmetric_tolerance
