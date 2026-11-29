@@ -158,6 +158,27 @@ def test_spark_numeric_comparator_tolerance_order(spark_session):
     assert matches("col2", "col1", symmetric=True)
 
 
+def test_spark_numeric_comparator_symmetric_is_stricter(spark_session):
+    # the symmetric rule takes the larger tolerance instead of adding them, so
+    # with both set it can reject a pair the default accepts
+    comparator = SparkNumericComparator()
+    df = spark_session.createDataFrame([(1.0, 1.015)], ["col1", "col2"])
+
+    def matches(symmetric):
+        result_col = comparator.compare(
+            dataframe=df,
+            col1="col1",
+            col2="col2",
+            rtol=0.01,
+            atol=0.01,
+            symmetric=symmetric,
+        )
+        return df.withColumn("col_match", result_col).collect()[0]["col_match"]
+
+    assert matches(symmetric=False)
+    assert not matches(symmetric=True)
+
+
 @pytest.mark.parametrize("tolerance", [0.0, 0.01])
 def test_spark_numeric_comparator_symmetric_infinity(spark_session, tolerance):
     # an inf or NaN tolerance must not let inf match a finite value or -inf

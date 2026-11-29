@@ -2844,6 +2844,16 @@ def test_symmetric_tolerance():
         assert compare.matches()
         assert compare.all_mismatch().is_empty()
 
+    # the symmetric rule takes the larger tolerance instead of adding them, so
+    # with both set it can be stricter than the default
+    df3 = pl.DataFrame({"id": [1], "value": [1.0]})
+    df4 = pl.DataFrame({"id": [1], "value": [1.015]})
+    tolerances = {"join_columns": "id", "abs_tol": 0.01, "rel_tol": 0.01}
+    assert PolarsCompare(df3, df4, **tolerances).matches()
+    compare = PolarsCompare(df3, df4, symmetric_tolerance=True, **tolerances)
+    assert not compare.matches()
+    assert compare.all_mismatch().height == 1
+
 
 def test_numeric_comparator_subclass_without_symmetric():
     # custom comparators written against the old compare() signature must keep

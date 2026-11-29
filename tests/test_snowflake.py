@@ -2588,3 +2588,19 @@ def test_symmetric_tolerance(snowflake_session):
             symmetric_tolerance=True,
         )
         assert compare.matches()
+
+
+def test_all_mismatch_ignore_case(snowflake_session):
+    # all_mismatch must use ignore_case like the match counts do, so a
+    # case-only difference is not reported as a mismatch
+    df1 = snowflake_session.createDataFrame(
+        pd.DataFrame({"ID": [1, 2], "NAME": ["George", "Lucille"]})
+    )
+    df2 = snowflake_session.createDataFrame(
+        pd.DataFrame({"ID": [1, 2], "NAME": ["GEORGE", "Lucy"]})
+    )
+    compare = SnowflakeCompare(snowflake_session, df1, df2, ["ID"], ignore_case=True)
+
+    output = compare.all_mismatch().toPandas()
+
+    assert output["ID"].tolist() == [2]

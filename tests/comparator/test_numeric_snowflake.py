@@ -138,6 +138,28 @@ def test_snowflake_numeric_comparator_tolerance_order(snowflake_session):
     assert matches("col2", "col1", symmetric=True)
 
 
+def test_snowflake_numeric_comparator_symmetric_is_stricter(snowflake_session):
+    # the symmetric rule takes the larger tolerance instead of adding them, so
+    # with both set it can reject a pair the default accepts
+    comparator = SnowflakeNumericComparator()
+    df = snowflake_session.createDataFrame([(1.0, 1.015)], ["col1", "col2"])
+
+    def matches(symmetric):
+        result = comparator.compare(
+            dataframe=df,
+            col1="col1",
+            col2="col2",
+            col_match="col_match",
+            rtol=0.01,
+            atol=0.01,
+            symmetric=symmetric,
+        )
+        return result.select(["col_match"]).collect()[0]["COL_MATCH"]
+
+    assert matches(symmetric=False)
+    assert not matches(symmetric=True)
+
+
 @pytest.mark.parametrize("tolerance", [0.0, 0.01])
 def test_snowflake_numeric_comparator_symmetric_infinity(snowflake_session, tolerance):
     # an inf or NaN tolerance must not let inf or NaN match any value

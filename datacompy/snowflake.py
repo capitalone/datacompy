@@ -875,6 +875,7 @@ class SnowflakeCompare(BaseCompare):
                     rel_tol=get_column_tolerance(orig_col_name, self._rel_tol_dict),
                     abs_tol=get_column_tolerance(orig_col_name, self._abs_tol_dict),
                     ignore_spaces=self.ignore_spaces,
+                    ignore_case=self.ignore_case,
                     comparators=self._get_comparators(),
                     symmetric_tolerance=self.symmetric_tolerance,
                 )
