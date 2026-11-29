@@ -62,6 +62,10 @@ a comparison, it should return a boolean result whose shape matches the backend:
 * **Polars**: a boolean ``Expr``
 * **Spark / Snowflake**: a boolean Column expression
 
+If every comparator in the pipeline returns ``None``, the column is compared with a
+null-safe fallback: rows where both values are null compare ``True`` and all other
+rows compare ``False``. This applies to every backend.
+
 .. note::
 
    Polars comparators (built-in and custom) operate on expressions, not materialized
