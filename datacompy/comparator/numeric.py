@@ -142,80 +142,87 @@ class PolarsNumericComparator(BaseComparator):
 
     def compare(
         self,
-        col1: pl.Series,
-        col2: pl.Series,
+        col1: pl.Expr,
+        col2: pl.Expr,
+        dtype1: pl.DataType,
+        dtype2: pl.DataType,
         rtol=1e-5,
         atol=1e-8,
         symmetric: bool = False,
-    ) -> pl.Series | None:
+    ) -> pl.Expr | None:
         """
-        Compare two Polars Series for approximate equality within specified tolerances `rtol` and `atol`.
+        Compare two Polars column for approximate equality within specified tolerances `rtol` and `atol`.
 
         Parameters
         ----------
-        col1 : pl.Series
-            The first Polars Series to compare.
-        col2 : pl.Series
-            The second Polars Series to compare.
+        col1 : pl.Expr
+            The first Polars column to compare.
+        col2 : pl.Expr
+            The second Polars column to compare.
+        dtype1 : pl.DataType
+            The data type of the first column.
+        dtype2 : pl.DataType
+            The data type of the second column.
         rtol : float, optional
             The relative tolerance to use for comparison. Default is 1e-5.
         atol : float, optional
             The absolute tolerance to use for comparison. Default is 1e-8.
         symmetric : bool, optional
-            Use symmetric ``math.isclose`` tolerance semantics,
-            ``|a - b| <= max(rtol * max(|a|, |b|), atol)``, instead of the default
-            ``np.isclose`` semantics, ``|a - b| <= atol + rtol * |b|``, which
+            Use symmetric ``math.isclose`` semantics,
+            ``|a - b| <= max(rtol * max(|a|, |b|), atol)``, so the result does not
             depend on the order of the columns. Default is False.
 
         Returns
         -------
-        pl.Series
-            A Polars Series of booleans indicating whether the values in `col1` and `col2`
+        pl.Expr
+            A Polars column of booleans indicating whether the values in `col1` and `col2`
             are approximately equal within the given tolerances.
         None
             if the columns are not comparable.
 
         Notes
         -----
-        - The comparison uses `np.isclose` to check for approximate equality, or
-          symmetric `math.isclose` semantics when ``symmetric=True``.
-        - If the series cannot be directly compared due to numeric type mismatches,
-          If casting fails, a series of `False` values is returned.
-        - If the Series shapes do not match, and neither type is numeric a `None`
-          values is returned.
+        - The comparison uses ``np.isclose`` semantics for approximate equality,
+          or symmetric ``math.isclose`` semantics when ``symmetric=True``.
+        - Numeric values are cast to ``Float64`` before comparing, except integer
+          columns with zero tolerances, which use ``eq_missing`` to avoid float
+          precision loss above ``2**53``.
+        - If either dtype is not numeric, ``None`` is returned.
         """
-        if col1.shape != col2.shape:
-            return None
+        if dtype1.is_numeric() and dtype2.is_numeric():
+            exact_types = (dtype1.is_integer() and dtype2.is_integer()) or (
+                isinstance(dtype1, pl.Decimal) and isinstance(dtype2, pl.Decimal)
+            )
+            if exact_types and not rtol and not atol:
+                # isclose semantics compares as floats, which can't tell integers apart above 2**53
+                return col1.eq_missing(col2)
 
-        if col1.dtype.is_numeric() and col2.dtype.is_numeric():
-            if (
-                col1.dtype.is_integer()
-                and col2.dtype.is_integer()
-                and not rtol
-                and not atol
-            ):
-                # np.isclose compares as floats, which can't tell integers apart above 2**53
-                both_null = col1.is_null() & col2.is_null()
-                return ((col1 == col2) | both_null).fill_null(False)
-            try:
-                return pl.Series(
-                    _isclose(col1, col2, rtol=rtol, atol=atol, symmetric=symmetric)
+            cast1 = col1.cast(pl.Float64, strict=False).fill_nan(None)
+            cast2 = col2.cast(pl.Float64, strict=False).fill_nan(None)
+
+            # Avoid building the tolerance expression for the common exact comparison case.
+            exact = cast1.eq_missing(cast2)
+            if not rtol and not atol:
+                return exact
+
+            if symmetric:
+                tolerance = pl.max_horizontal(
+                    pl.lit(float(atol)),
+                    rtol * pl.max_horizontal(cast1.abs(), cast2.abs()),
                 )
-            except Exception:
-                try:
-                    return pl.Series(
-                        _isclose(
-                            col1.cast(pl.Float64, strict=True),
-                            col2.cast(pl.Float64, strict=True),
-                            rtol=rtol,
-                            atol=atol,
-                            symmetric=symmetric,
-                        )
-                    )
-                except Exception:
-                    return pl.Series([False] * col1.shape[0])
-        else:
-            return None
+            else:
+                tolerance = atol + rtol * cast2.abs()
+
+            # Only apply the tolerance to finite values. Exact comparison
+            # handles equal infinities, NaNs, and nulls.
+            isclose = (
+                cast1.is_finite()
+                & cast2.is_finite()
+                & ((cast1 - cast2).abs() <= tolerance)
+            )
+            return (exact | isclose).fill_null(False)
+
+        return None
 
 
 class PandasNumericComparator(BaseComparator):
