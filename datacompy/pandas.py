@@ -783,12 +783,11 @@ def columns_equal(
 
     Notes
     -----
-    - As of version ``0.14.0`` If a column is of a mixed data type the compare
-      will default to returning ``False``.
     - ``list`` and ``np.array`` types will be compared row wise using ``np.array_equal``.
       Depending on the size of your data this might lead to performance issues.
-    - All the rows must be of the same type otherwise it is considered "mixed"
-      and will default to being ``False`` for everything.
+    - If a column is of a mixed data type and no comparator handles the pair,
+      the compare will return ``False``, except where both values are null,
+      which evaluate to ``True``.
     """
     compare: pd.Series[bool] | None
 
