@@ -838,9 +838,9 @@ def columns_equal(
             )
             return compare
 
-    compare = pd.Series(False, index=col_1.index)
-    compare.index = col_1.index
-    return compare
+    # No comparator claimed the pair. Fallback to two nulls compare equal,
+    # everything else is a mismatch.
+    return pd.Series(col_1.isnull() & col_2.isnull(), index=col_1.index).fillna(False)
 
 
 def get_merged_columns(
