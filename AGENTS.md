@@ -86,8 +86,8 @@ file.
   receive that backend's column args (for Polars: `col1, col2, dtype1, dtype2`)
   plus all kwargs, so they must tolerate extras. If every comparator returns
   `None` the column compares `False` rather than erroring, except two nulls
-  compare `True`; only Polars implements that null-safe fallback so far, the
-  other backends still return all-`False`.
+  compare `True` (Pandas, Polars, Spark, and Snowflake all implement that
+  null-safe fallback).
 - Spark Connect: never import `pyspark.sql.functions` or `pyspark.sql.Window`
   at module scope; resolve them from the object being operated on with
   `get_spark_functions(df)` / `get_spark_window(df)`
