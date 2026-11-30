@@ -200,6 +200,8 @@ class SparkSQLCompare(BaseCompare):
         self.intersect_rows: pyspark.sql.DataFrame
         self._matching_rows_count = 0
         self._intersect_rows_count = 0
+        self._df1_unq_rows_count = 0
+        self._df2_unq_rows_count = 0
         self.column_stats: List[ColumnStat] = []
         self._compare(ignore_spaces=ignore_spaces, ignore_case=ignore_case)
 
@@ -353,9 +355,16 @@ class SparkSQLCompare(BaseCompare):
         if len(set(dataframe.columns)) < len(dataframe.columns):
             raise ValueError(f"{index} must have unique column names")
 
+        # groupBy treats null join keys as one group, matching drop_duplicates;
+        # countDistinct would ignore nulls and mis-flag a single null key.
+        F = get_spark_functions(dataframe)
         if (
-            dataframe.drop_duplicates(subset=self.join_columns).count()
-            < dataframe.count()
+            dataframe.groupBy(*self.join_columns)
+            .count()
+            .where(F.col("count") > 1)
+            .limit(1)
+            .count()
+            > 0
         ):
             self._any_dupes = True
 
@@ -441,17 +450,23 @@ class SparkSQLCompare(BaseCompare):
             df2 = df2.drop("__index")
 
         if ignore_spaces:
-            for column in self.join_columns:
-                if (
-                    next(dtype for name, dtype in df1.dtypes if name == column)
-                    == "string"
-                ):
-                    df1 = df1.withColumn(column, F.trim(F.col(column)))
-                if (
-                    next(dtype for name, dtype in df2.dtypes if name == column)
-                    == "string"
-                ):
-                    df2 = df2.withColumn(column, F.trim(F.col(column)))
+            df1_dtypes = dict(df1.dtypes)
+            df2_dtypes = dict(df2.dtypes)
+            df1_trims = {
+                column: F.trim(F.col(column))
+                for column in self.join_columns
+                if df1_dtypes.get(column) == "string"
+            }
+            df2_trims = {
+                column: F.trim(F.col(column))
+                for column in self.join_columns
+                if df2_dtypes.get(column) == "string"
+            }
+            # Guard empty maps: Spark Connect asserts on withColumns({}).
+            if df1_trims:
+                df1 = df1.withColumns(df1_trims)
+            if df2_trims:
+                df2 = df2.withColumns(df2_trims)
 
         df1_non_join_columns = OrderedSet(df1.columns) - OrderedSet(temp_join_columns)
         df2_non_join_columns = OrderedSet(df2.columns) - OrderedSet(temp_join_columns)
@@ -533,6 +548,14 @@ class SparkSQLCompare(BaseCompare):
         df1_cols = get_merged_columns(df1, outer_join, self.df1_name)
         df2_cols = get_merged_columns(df2, outer_join, self.df2_name)
 
+        merge_counts = {
+            row["_merge"]: int(row["count"])
+            for row in outer_join.groupBy("_merge").count().collect()
+        }
+        self._df1_unq_rows_count = merge_counts.get("left_only", 0)
+        self._df2_unq_rows_count = merge_counts.get("right_only", 0)
+        self._intersect_rows_count = merge_counts.get("both", 0)
+
         LOG.debug("Selecting df1 unique rows")
         self.df1_unq_rows = outer_join[outer_join["_merge"] == "left_only"][df1_cols]
         # Drop the internal merge indicator and restore original (un-suffixed) column names
@@ -547,13 +570,14 @@ class SparkSQLCompare(BaseCompare):
             {f"{c}_{self.df2_name}": c for c in self.df2.columns}
         )
 
-        LOG.info(f"Number of rows in df1 and not in df2: {self.df1_unq_rows.count()}")
-        LOG.info(f"Number of rows in df2 and not in df1: {self.df2_unq_rows.count()}")
+        LOG.info(f"Number of rows in df1 and not in df2: {self._df1_unq_rows_count}")
+        LOG.info(f"Number of rows in df2 and not in df1: {self._df2_unq_rows_count}")
 
         LOG.debug("Selecting intersecting rows")
         self.intersect_rows = outer_join[outer_join["_merge"] == "both"]
         LOG.info(
-            f"Number of rows in df1 and df2 (not necessarily equal): {self.intersect_rows.count()}"
+            "Number of rows in df1 and df2 (not necessarily equal): "
+            f"{self._intersect_rows_count}"
         )
         # cache only if enabled
         if self.cache_intermediates:
@@ -658,8 +682,8 @@ class SparkSQLCompare(BaseCompare):
                 else:
                     row_cnt = (
                         all_rows_count
-                        + self.df1_unq_rows.count()
-                        + self.df2_unq_rows.count()
+                        + self._df1_unq_rows_count
+                        + self._df2_unq_rows_count
                     )
                 match_cnt = all_rows_count
                 max_diff = 0
@@ -725,7 +749,7 @@ class SparkSQLCompare(BaseCompare):
             True if all rows in df1 are in df2 and vice versa (based on
             existence for join option)
         """
-        return self.df1_unq_rows.count() == self.df2_unq_rows.count() == 0
+        return self._df1_unq_rows_count == self._df2_unq_rows_count == 0
 
     def count_matching_rows(self) -> int:
         """Count the number of rows match (on overlapping fields).
@@ -771,7 +795,7 @@ class SparkSQLCompare(BaseCompare):
         """
         return (
             self.df2_unq_columns() == set()
-            and self.df2_unq_rows.count() == 0
+            and self._df2_unq_rows_count == 0
             and self.intersect_rows_match()
         )
 
@@ -907,6 +931,14 @@ class SparkSQLCompare(BaseCompare):
         return (df.count(), len(df.columns))
 
     def _row_count(self, df: Any, _cache: Dict[int, int] | None = None) -> int:
+        # Prefer counts captured during merge/compare when the caller passes the
+        # known result frames (report generation does this).
+        if df is self.df1_unq_rows:
+            return self._df1_unq_rows_count
+        if df is self.df2_unq_rows:
+            return self._df2_unq_rows_count
+        if df is self.intersect_rows:
+            return self._intersect_rows_count
         if _cache is not None:
             key = id(df)
             if key not in _cache:
