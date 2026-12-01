@@ -437,12 +437,12 @@ def test_compare_table_setter_good(snowflake_session):
     full_toy_table_name_1 = f"{full_table_name}.{toy_table_name_1}"
     full_toy_table_name_2 = f"{full_table_name}.{toy_table_name_2}"
 
-    snowflake_session.write_pandas(
-        df, toy_table_name_1, table_type="temp", auto_create_table=True, overwrite=True
-    )
-    snowflake_session.write_pandas(
-        df, toy_table_name_2, table_type="temp", auto_create_table=True, overwrite=True
-    )
+    for toy_table_name in (toy_table_name_1, toy_table_name_2):
+        snowflake_session.sql(
+            f"CREATE OR REPLACE TEMPORARY TABLE {toy_table_name} "
+            "(ACCT_ID NUMBER, DOLLAR_AMT FLOAT, NAME STRING, FLOAT_FLD FLOAT, DATE_FLD STRING)"
+        ).collect()
+        snowflake_session.write_pandas(df, toy_table_name, auto_create_table=False)
 
     compare = SnowflakeCompare(
         snowflake_session,
