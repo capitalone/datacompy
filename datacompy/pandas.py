@@ -24,6 +24,7 @@ two dataframes.
 import logging
 from typing import Any, Dict, List, cast
 
+import numpy as np
 import pandas as pd
 from ordered_set import OrderedSet
 
@@ -624,12 +625,21 @@ class PandasCompare(BaseCompare):
                 )
                 return None
 
+            # Index-first sample: avoid materializing all mismatch rows on a wide frame.
+            mismatch_idx = np.flatnonzero(~col_match.to_numpy(dtype=bool, copy=False))
+            sample_count = min(sample_count, mismatch_idx.size)
+            chosen = np.random.default_rng().choice(
+                mismatch_idx, size=sample_count, replace=False
+            )
             mismatch_cols = [
                 *self.join_columns,
                 f"{column}_{self.df1_name}",
                 f"{column}_{self.df2_name}",
             ]
-            mismatch_df = self.intersect_rows.loc[~col_match, mismatch_cols]
+            mismatch_cols_pos = [
+                self.intersect_rows.columns.get_loc(col) for col in mismatch_cols
+            ]
+            mismatch_df = self.intersect_rows.iloc[chosen, mismatch_cols_pos]
             if for_display:
                 mismatch_df = mismatch_df.rename(
                     columns={
@@ -637,11 +647,11 @@ class PandasCompare(BaseCompare):
                         f"{column}_{self.df2_name}": f"{column} ({self.df2_name})",
                     }
                 )
-        else:
-            mismatch_df = pd.concat(
-                [self.df1_unq_rows[[column]], self.df2_unq_rows[[column]]]
-            )
+            return mismatch_df
 
+        mismatch_df = pd.concat(
+            [self.df1_unq_rows[[column]], self.df2_unq_rows[[column]]]
+        )
         sample_count = min(sample_count, mismatch_df.shape[0])
         return mismatch_df.sample(sample_count)
 
