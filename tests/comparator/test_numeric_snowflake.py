@@ -167,8 +167,16 @@ def test_snowflake_numeric_comparator_symmetric_infinity(snowflake_session, tole
     inf = float("inf")
     nan = float("nan")
     df = snowflake_session.createDataFrame(
-        [(inf, 5.0), (inf, -inf), (5.0, inf), (nan, 5.0), (inf, inf), (1.0, 1.0)],
-        ["col1", "col2"],
+        [
+            (1, inf, 5.0),
+            (2, inf, -inf),
+            (3, 5.0, inf),
+            (4, nan, 5.0),
+            (5, 5.0, nan),
+            (6, inf, inf),
+            (7, 1.0, 1.0),
+        ],
+        ["id", "col1", "col2"],
     )
     result = comparator.compare(
         dataframe=df,
@@ -179,7 +187,9 @@ def test_snowflake_numeric_comparator_symmetric_infinity(snowflake_session, tole
         atol=tolerance,
         symmetric=True,
     )
-    assert [row["COL_MATCH"] for row in result.select(["col_match"]).collect()] == [
+    collected = result.sort("id").select(["col_match"]).collect()
+    assert [row["COL_MATCH"] for row in collected] == [
+        False,
         False,
         False,
         False,
