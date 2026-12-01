@@ -38,7 +38,7 @@ mypy .                                        # not run by CI; run explicitly
 # docs
 make sphinx
 
-# local CI matrix (mirrors .github/workflows/test-package.yml job for job)
+# local CI matrix (mirrors .github/workflows/test-package.yml mode for mode)
 pip install "tox<4" tox-conda
 tox -e lint
 tox -e py312-nospark                          # fast, no Spark

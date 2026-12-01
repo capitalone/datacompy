@@ -1,27 +1,40 @@
 # This workflow will install Python dependencies, run tests and lint with a variety of Python versions
 # For more information see: https://help.github.com/actions/language-and-framework-guides/using-python-with-github-actions
 #
-# Matrix design. The Spark jobs are the entire cost of this workflow (~20 min
-# each); lint and the four basic-install jobs finish in under a minute. So the
-# test axes are covered independently rather than as a cross product:
+# Matrix design. The Spark jobs are the entire cost of this workflow; lint and
+# the four basic-install jobs finish in under a minute. So the test axes are
+# covered independently rather than as a cross product:
 #
 #   * python 3.10-3.13 breadth comes from the four cheap basic-install jobs,
 #     which exercise all the pandas/polars/base/report/comparator code.
 #   * pandas 2 vs 3 is a real API split, so both appear -- pandas 2.3.3 on the
 #     python 3.10 Spark job (3.10 cannot take pandas 3), pandas 3.0.3 on 3.12.
 #   * spark 3.5 vs 4 is a real API split, so both appear.
-#   * ANSI mode and Spark Connect are spark-side semantics, orthogonal to the
-#     python and pandas versions, so they run once per Spark job rather than on
-#     every python/pandas combination. ANSI is NOT orthogonal to the Spark
-#     version -- `spark.sql.ansi.enabled` defaults to false on 3.5 and true on
-#     4.x, and the TRY_CAST / integer-cast code in datacompy/comparator/ exists
-#     to bridge exactly that -- so both Spark jobs run it. Spark Connect stays
-#     on Spark 4 only, because 3.5 does not bundle the Connect server jar.
+#   * Each Spark track fans its execution MODE out across parallel jobs
+#     (plain / ansi / connect) instead of chaining the modes as steps of one
+#     job. Same work, but the wall clock becomes the slowest single pytest
+#     invocation (~13 min) instead of the sum of all of them (~30 min).
+#   * ANSI mode is a SparkSession setting (spark.sql.ansi.enabled, consumed by
+#     the pytest-spark fixtures), so only tests that request a session can
+#     observe it: the ANSI legs run just the Spark-backed files rather than
+#     the whole suite. The other ~87% of the suite is byte-identical under
+#     ANSI and already runs in the plain legs and the basic-install jobs.
+#     ANSI is NOT orthogonal to the Spark version -- `spark.sql.ansi.enabled`
+#     defaults to false on 3.5 and true on 4.x, and the TRY_CAST /
+#     integer-cast code in datacompy/comparator/ exists to bridge exactly
+#     that -- so both Spark tracks run it. Spark Connect stays on Spark 4
+#     only, because 3.5 does not bundle the Connect server jar.
+#   * Coverage is measured once per Spark track, on the plain leg. Previously
+#     every mode step passed --cov and each step's coverage.xml silently
+#     overwrote the previous one (the ANSI leg's file won); narrowing the
+#     ANSI legs without this change would have shrunk the persisted xml to the
+#     ANSI subset. The local tox envs still --cov-append across modes for a
+#     true union.
 #
 # Known gap: no Spark job runs on python 3.11 or 3.13, so a Spark break
 # specific to those runtimes would not be caught. Widening is one entry in the
 # test-with-spark-4-install include list (and one line in tox.ini's envlist,
-# which mirrors this file job for job).
+# which mirrors this file mode for mode).
 
 name: Test package
 
@@ -51,12 +64,17 @@ jobs:
       - name: Formatting by ruff
         run: ruff format --check
 
-  # Legacy Spark path. One job is enough to prove 3.5 still works; the wider
-  # combinations remain available locally via `tox -e py310-spark35-pandas2`
-  # and friends.
+  # Legacy Spark path. The plain leg is enough to prove 3.5 still works; the
+  # wider combinations remain available locally via
+  # `tox -e py310-spark35-pandas2` and friends. The ANSI leg is a separate
+  # parallel job: Spark 3.5 defaults ANSI off, so an ANSI-only break needs it.
   test-with-spark-3-install:
-    name: spark 3.5 (py3.11, pandas 2.3.3)
+    name: spark 3.5 (${{ matrix.mode }}, py3.11, pandas 2.3.3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [plain, ansi]
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7
       - name: Set up Python 3.11
@@ -85,16 +103,18 @@ jobs:
         run: |
           python -m pip install ."[spark, qa, tests, tests-spark]"
       - name: Test with pytest
+        if: matrix.mode == 'plain'
         run: |
-          python -m pytest --cov=datacompy --cov-report=xml --cov-report=term-missing
+          python -m pytest --cov=datacompy --cov-report=xml --cov-report=term-missing --durations=15
       # ANSI defaults to false on Spark 3.5 and true on 4.x, so an ANSI-mode
       # break that only reproduces on 3.5 needs this job to catch it.
       - name: Test with pytest (ANSI mode)
+        if: matrix.mode == 'ansi'
         run: |
-          python -m pytest -c pytest-ansi.ini --cov=datacompy --cov-report=xml --cov-report=term-missing
+          python -m pytest -c pytest-ansi.ini tests/test_spark.py tests/comparator/*_spark.py tests/cli/test_spark.py
 
   test-with-spark-4-install:
-    name: spark 4 (py${{ matrix.python-version }}, pandas ${{ matrix.pandas-version }})
+    name: spark 4 (${{ matrix.mode }}, py${{ matrix.python-version }}, pandas ${{ matrix.pandas-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -103,11 +123,18 @@ jobs:
           # python 3.10 cannot take pandas 3, so it carries the pandas 2 slot.
           - python-version: "3.10"
             pandas-version: "2.3.3"
-            extended: false
-          # The baseline. Also the only job running ANSI mode and Spark Connect.
+            mode: plain
+          # The baseline leg. ANSI mode and Spark Connect run as parallel
+          # sibling jobs on this same python/pandas combination.
           - python-version: "3.12"
             pandas-version: "3.0.3"
-            extended: true
+            mode: plain
+          - python-version: "3.12"
+            pandas-version: "3.0.3"
+            mode: ansi
+          - python-version: "3.12"
+            pandas-version: "3.0.3"
+            mode: connect
 
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7
@@ -130,24 +157,25 @@ jobs:
         run: |
           python -m pip install ."[spark, qa, tests, tests-spark]"
       - name: Test with pytest
+        if: matrix.mode == 'plain'
         run: |
-          python -m pytest --cov=datacompy --cov-report=xml --cov-report=term-missing
+          python -m pytest --cov=datacompy --cov-report=xml --cov-report=term-missing --durations=15
       - name: Test with pytest (ANSI mode)
-        if: matrix.extended
+        if: matrix.mode == 'ansi'
         run: |
-          python -m pytest -c pytest-ansi.ini --cov=datacompy --cov-report=xml --cov-report=term-missing
-      # Spark Connect runs in two separate pytest processes: a classic and a
-      # Connect session cannot share one, because starting a local Connect
-      # server sets SPARK_LOCAL_REMOTE, after which every later
-      # SparkSession.builder.getOrCreate() returns the Connect session.
-      # Only on Spark 4.x: the Connect server jar is bundled in the 4.x wheel,
-      # whereas Spark 3.5 requires resolving it via --packages.
+          python -m pytest -c pytest-ansi.ini tests/test_spark.py tests/comparator/*_spark.py tests/cli/test_spark.py
+      # Spark Connect runs in its own job, in two separate pytest processes: a
+      # classic and a Connect session cannot share one process, because
+      # starting a local Connect server sets SPARK_LOCAL_REMOTE, after which
+      # every later SparkSession.builder.getOrCreate() returns the Connect
+      # session. Only on Spark 4.x: the Connect server jar is bundled in the
+      # 4.x wheel, whereas Spark 3.5 requires resolving it via --packages.
       - name: Test with pytest (Spark Connect - existing suite)
-        if: matrix.extended
+        if: matrix.mode == 'connect'
         run: |
           python -m pytest -c pytest-connect.ini tests/test_spark.py tests/comparator/
       - name: Test with pytest (Spark Connect - regression suite)
-        if: matrix.extended
+        if: matrix.mode == 'connect'
         run: |
           python -m pytest -m spark_connect tests/test_spark_connect.py
 
