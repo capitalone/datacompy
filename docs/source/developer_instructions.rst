@@ -40,9 +40,14 @@ Run unit tests
 
 Run ``python -m pytest`` to run all tests defined in the ``tests`` subfolder.
 
-CI runs the suite twice, once with the default ``pytest.ini`` and once with
-``pytest-ansi.ini``, which differs only by enabling ``spark.sql.ansi.enabled``.
-A change touching Spark casting or null handling should be run both ways::
+The plain CI legs run the full suite with the default ``pytest.ini``. The
+ANSI legs re-run only the Spark-backed files (``tests/test_spark.py``,
+``tests/comparator/*_spark.py``, ``tests/cli/test_spark.py``) with
+``pytest-ansi.ini``, which differs only by enabling
+``spark.sql.ansi.enabled``. That is a SparkSession setting, so sessionless
+tests cannot observe it. Locally you still have the full suite under both
+configs; a change touching Spark casting or null handling should be run
+both ways::
 
     python -m pytest
     python -m pytest -c pytest-ansi.ini
@@ -60,7 +65,7 @@ Local CI matrix with tox
 Running the matrix by hand means installing the right JDK per Spark version,
 switching between ``pytest.ini``, ``pytest-ansi.ini`` and ``pytest-connect.ini``,
 and re-pinning ``pyspark[connect]`` for each track. ``tox.ini`` does that for
-you: it mirrors ``.github/workflows/test-package.yml`` job for job, and pulls
+you: it mirrors ``.github/workflows/test-package.yml`` mode for mode, and pulls
 Java and PySpark from conda-forge via `tox-conda <https://github.com/tox-dev/tox-conda>`_
 so no system JDK is required.
 
@@ -77,7 +82,11 @@ Install the tooling, then run an environment::
     tox -e typecheck                  # mypy (not run by CI)
     tox                             # every env in envlist
 
-Each environment maps to a CI job:
+CI fans each Spark execution mode (plain / ansi / connect) out into its own
+parallel job, so wall clock is the slowest single pytest invocation rather
+than the sum of the modes. Locally the modes still run sequentially inside
+one tox environment, with ``--cov-append`` giving a true coverage union (CI
+measures coverage only on the plain legs). The mapping:
 
 .. list-table::
    :header-rows: 1
@@ -93,14 +102,16 @@ Each environment maps to a CI job:
      - pandas, polars, base, report and comparator tests; Spark and
        Snowflake tests skip via ``importorskip``
    * - ``py311-spark35-pandas2``
-     - ``test-with-spark-3-install``
-     - Spark 3.5 classic session, plus a second pass in ANSI mode
+     - ``test-with-spark-3-install`` (plain + ansi jobs)
+     - Spark 3.5 classic session, plus an ANSI pass over the
+       Spark-backed files
    * - ``py310-spark4-pandas2``
-     - ``test-with-spark-4-install``
+     - ``test-with-spark-4-install`` (plain job)
      - Spark 4 classic session
    * - ``py312-spark4-pandas3``
-     - ``test-with-spark-4-install``
-     - Spark 4 classic session, ANSI mode, and both Spark Connect suites
+     - ``test-with-spark-4-install`` (plain + ansi + connect jobs)
+     - Spark 4 classic session, an ANSI pass, and both Spark
+       Connect suites
 
 The Spark environments are the entire cost of a run, roughly twenty minutes
 each, while the four no-Spark environments finish in under a minute. The
