@@ -112,3 +112,88 @@ def test_snowflake_numeric_comparator_error_handling(snowflake_session):
         dataframe=df, col1="col1", col2="col2", col_match="col_match"
     )
     assert result is None
+
+
+def test_snowflake_numeric_comparator_tolerance_order(snowflake_session):
+    comparator = SnowflakeNumericComparator()
+    df = snowflake_session.createDataFrame([(100.0, 101.005)], ["col1", "col2"])
+
+    def matches(col1, col2, symmetric):
+        result = comparator.compare(
+            dataframe=df,
+            col1=col1,
+            col2=col2,
+            col_match="col_match",
+            rtol=0.01,
+            atol=0,
+            symmetric=symmetric,
+        )
+        return result.select(["col_match"]).collect()[0]["COL_MATCH"]
+
+    # np.isclose semantics depend on the order of the columns
+    assert matches("col1", "col2", symmetric=False)
+    assert not matches("col2", "col1", symmetric=False)
+    # math.isclose semantics do not
+    assert matches("col1", "col2", symmetric=True)
+    assert matches("col2", "col1", symmetric=True)
+
+
+def test_snowflake_numeric_comparator_symmetric_is_stricter(snowflake_session):
+    # the symmetric rule takes the larger tolerance instead of adding them, so
+    # with both set it can reject a pair the default accepts
+    comparator = SnowflakeNumericComparator()
+    df = snowflake_session.createDataFrame([(1.0, 1.015)], ["col1", "col2"])
+
+    def matches(symmetric):
+        result = comparator.compare(
+            dataframe=df,
+            col1="col1",
+            col2="col2",
+            col_match="col_match",
+            rtol=0.01,
+            atol=0.01,
+            symmetric=symmetric,
+        )
+        return result.select(["col_match"]).collect()[0]["COL_MATCH"]
+
+    assert matches(symmetric=False)
+    assert not matches(symmetric=True)
+
+
+@pytest.mark.parametrize("tolerance", [0.0, 0.01])
+def test_snowflake_numeric_comparator_symmetric_infinity(snowflake_session, tolerance):
+    # an inf or NaN tolerance must not let inf or NaN match any value
+    comparator = SnowflakeNumericComparator()
+    inf = float("inf")
+    nan = float("nan")
+    df = snowflake_session.createDataFrame(
+        [
+            (1, inf, 5.0),
+            (2, inf, -inf),
+            (3, 5.0, inf),
+            (4, nan, 5.0),
+            (5, 5.0, nan),
+            (6, inf, inf),
+            (7, 1.0, 1.0),
+        ],
+        ["id", "col1", "col2"],
+    )
+    result = comparator.compare(
+        dataframe=df,
+        col1="col1",
+        col2="col2",
+        col_match="col_match",
+        rtol=tolerance,
+        atol=tolerance,
+        symmetric=True,
+    )
+    collected = result.sort("id").select(["col_match"]).collect()
+    assert [row["COL_MATCH"] for row in collected] == [
+        False,
+        False,
+        False,
+        False,
+        False,
+        True,
+        True,
+    ]

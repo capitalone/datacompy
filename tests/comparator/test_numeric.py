@@ -47,6 +47,73 @@ def test_polars_numeric_comparator_approximate_match():
     assert result.to_list() == [True, True, True]
 
 
+def test_polars_numeric_comparator_default_tolerance_depends_on_order():
+    # np.isclose semantics: |a - b| <= atol + rtol * |b|
+    comparator = PolarsNumericComparator()
+    left = pl.DataFrame({"a": [100.0], "b": [101.005]})
+    right = pl.DataFrame({"a": [101.005], "b": [100.0]})
+    for df, expected in [(left, [True]), (right, [False])]:
+        result = df.select(
+            _polars_compare(comparator, df, rtol=0.01, atol=0)
+        ).to_series()
+        assert result.to_list() == expected
+
+
+def test_polars_numeric_comparator_symmetric_tolerance():
+    # math.isclose semantics: |a - b| <= max(rtol * max(|a|, |b|), atol)
+    comparator = PolarsNumericComparator()
+    left = pl.DataFrame({"a": [100.0, 1.0], "b": [101.005, 1.5]})
+    right = pl.DataFrame({"a": [101.005, 1.5], "b": [100.0, 1.0]})
+    results = [
+        df.select(_polars_compare(comparator, df, rtol=0.01, atol=0, symmetric=True))
+        .to_series()
+        .to_list()
+        for df in (left, right)
+    ]
+    assert results[0] == results[1] == [True, False]
+
+
+def test_polars_numeric_comparator_symmetric_tolerance_nan():
+    comparator = PolarsNumericComparator()
+    df = pl.DataFrame(
+        {
+            "a": [float("nan"), float("nan"), 1.0],
+            "b": [float("nan"), 1.0, float("nan")],
+        }
+    )
+    result = df.select(
+        _polars_compare(comparator, df, rtol=0.1, atol=0.1, symmetric=True)
+    ).to_series()
+    assert result.to_list() == [True, False, False]
+
+
+def test_polars_numeric_comparator_symmetric_is_stricter():
+    # the symmetric rule takes the larger tolerance instead of adding them, so
+    # with both set it can reject a pair the default accepts
+    comparator = PolarsNumericComparator()
+    df = pl.DataFrame({"a": [1.0], "b": [1.015]})
+    for symmetric, expected in [(False, [True]), (True, [False])]:
+        result = df.select(
+            _polars_compare(comparator, df, rtol=0.01, atol=0.01, symmetric=symmetric)
+        ).to_series()
+        assert result.to_list() == expected
+
+
+@pytest.mark.parametrize("symmetric", [False, True])
+def test_polars_numeric_comparator_infinity_handling(symmetric):
+    comparator = PolarsNumericComparator()
+    df = pl.DataFrame(
+        {
+            "a": [float("inf"), float("inf"), float("-inf")],
+            "b": [float("inf"), float("-inf"), float("inf")],
+        }
+    )
+    result = df.select(
+        _polars_compare(comparator, df, rtol=1.0, atol=1.0, symmetric=symmetric)
+    ).to_series()
+    assert result.to_list() == [True, False, False]
+
+
 def test_polars_numeric_comparator_type_casting():
     comparator = PolarsNumericComparator()
     df = pl.DataFrame(
@@ -165,6 +232,67 @@ def test_pandas_numeric_comparator_approximate_match():
     assert result.tolist() == [True, True, True]
 
 
+def test_pandas_numeric_comparator_default_tolerance_depends_on_order():
+    # np.isclose semantics: |a - b| <= atol + rtol * |b|
+    comparator = PandasNumericComparator()
+    left = comparator.compare(
+        pd.Series([100.0]), pd.Series([101.005]), rtol=0.01, atol=0
+    )
+    right = comparator.compare(
+        pd.Series([101.005]), pd.Series([100.0]), rtol=0.01, atol=0
+    )
+    assert left.tolist() == [True]
+    assert right.tolist() == [False]
+
+
+def test_pandas_numeric_comparator_symmetric_tolerance():
+    # math.isclose semantics: |a - b| <= max(rtol * max(|a|, |b|), atol)
+    comparator = PandasNumericComparator()
+    left = comparator.compare(
+        pd.Series([100.0, 1.0]),
+        pd.Series([101.005, 1.5]),
+        rtol=0.01,
+        atol=0,
+        symmetric=True,
+    )
+    right = comparator.compare(
+        pd.Series([101.005, 1.5]),
+        pd.Series([100.0, 1.0]),
+        rtol=0.01,
+        atol=0,
+        symmetric=True,
+    )
+    assert left.tolist() == right.tolist() == [True, False]
+
+
+def test_pandas_numeric_comparator_symmetric_tolerance_nan():
+    comparator = PandasNumericComparator()
+    result = comparator.compare(
+        pd.Series([float("nan"), float("nan"), 1.0]),
+        pd.Series([float("nan"), 1.0, float("nan")]),
+        rtol=0.1,
+        atol=0.1,
+        symmetric=True,
+    )
+    assert result.tolist() == [True, False, False]
+
+
+@pytest.mark.parametrize("symmetric", [False, True])
+@pytest.mark.parametrize("tolerance", [0, 0.01])
+def test_pandas_numeric_comparator_decimal_nan(symmetric, tolerance):
+    # comparing Decimal("NaN") raises decimal.InvalidOperation, which must fall
+    # back to a float comparison instead of crashing
+    comparator = PandasNumericComparator()
+    result = comparator.compare(
+        pd.Series([Decimal("NaN"), Decimal("1.0"), Decimal("NaN")]),
+        pd.Series([Decimal("NaN"), Decimal("1.0"), Decimal("2.0")]),
+        rtol=tolerance,
+        atol=tolerance,
+        symmetric=symmetric,
+    )
+    assert result.tolist() == [True, True, False]
+
+
 def test_pandas_numeric_comparator_type_casting():
     comparator = PandasNumericComparator()
     col1 = pd.Series([1, 2, 3])  # Integer type
@@ -179,6 +307,19 @@ def test_pandas_numeric_comparator_nan_handling():
     col2 = pd.Series([1.0, float("nan"), 3.0])
     result = comparator.compare(col1, col2)
     assert result.tolist() == [True, True, True]
+
+
+@pytest.mark.parametrize("symmetric", [False, True])
+def test_pandas_numeric_comparator_infinity_handling(symmetric):
+    comparator = PandasNumericComparator()
+    result = comparator.compare(
+        pd.Series([float("inf"), float("inf"), float("-inf")]),
+        pd.Series([float("inf"), float("-inf"), float("inf")]),
+        rtol=1.0,
+        atol=1.0,
+        symmetric=symmetric,
+    )
+    assert result.tolist() == [True, False, False]
 
 
 def test_pandas_numeric_comparator_mismatch():

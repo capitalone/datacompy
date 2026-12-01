@@ -3172,3 +3172,50 @@ def test_all_mismatch_column_name_ending_in_match(
     assert output[join_columns[0]].to_list() == [2]
     assert output["amt_df1"].to_list() == [2]
     assert output["amt_df2"].to_list() == [3]
+
+
+def test_symmetric_tolerance():
+    df1 = pl.DataFrame({"id": [1, 2], "value": [100.0, 1.0]})
+    df2 = pl.DataFrame({"id": [1, 2], "value": [101.005, 1.0]})
+
+    # By default the relative tolerance is scaled by df2's values, so swapping
+    # the dataframes changes the result.
+    assert PolarsCompare(df1, df2, join_columns="id", rel_tol=0.01).matches()
+    assert not PolarsCompare(df2, df1, join_columns="id", rel_tol=0.01).matches()
+
+    for left, right in [(df1, df2), (df2, df1)]:
+        compare = PolarsCompare(
+            left, right, join_columns="id", rel_tol=0.01, symmetric_tolerance=True
+        )
+        assert compare.matches()
+        assert compare.all_mismatch().is_empty()
+
+    # the symmetric rule takes the larger tolerance instead of adding them, so
+    # with both set it can be stricter than the default
+    df3 = pl.DataFrame({"id": [1], "value": [1.0]})
+    df4 = pl.DataFrame({"id": [1], "value": [1.015]})
+    tolerances = {"join_columns": "id", "abs_tol": 0.01, "rel_tol": 0.01}
+    assert PolarsCompare(df3, df4, **tolerances).matches()
+    compare = PolarsCompare(df3, df4, symmetric_tolerance=True, **tolerances)
+    assert not compare.matches()
+    assert compare.all_mismatch().height == 1
+
+
+def test_numeric_comparator_subclass_without_symmetric():
+    # custom comparators written against the old compare() signature must keep
+    # working when symmetric_tolerance is left off
+    from datacompy.comparator.numeric import PolarsNumericComparator
+
+    class OldSignatureComparator(PolarsNumericComparator):
+        def compare(self, col1, col2, dtype1, dtype2, rtol=1e-5, atol=1e-8):
+            return super().compare(col1, col2, dtype1, dtype2, rtol=rtol, atol=atol)
+
+    df = pl.DataFrame({"a": [1.0, 2.0], "b": [1.0, 2.5]})
+    expr = columns_equal(
+        pl.col("a"),
+        pl.col("b"),
+        df.schema["a"],
+        df.schema["b"],
+        comparators=[OldSignatureComparator()],
+    )
+    assert df.select(expr).to_series().to_list() == [True, False]
