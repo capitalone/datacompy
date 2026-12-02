@@ -171,6 +171,7 @@ class PandasCompare(BaseCompare):
         self.df1_unq_rows: pd.DataFrame
         self.df2_unq_rows: pd.DataFrame
         self.intersect_rows: pd.DataFrame
+        self._matching_rows_count = 0
         self.column_stats: List[ColumnStat] = []
         self._compare(ignore_spaces=ignore_spaces, ignore_case=ignore_case)
 
@@ -443,7 +444,7 @@ class PandasCompare(BaseCompare):
 
         for column in self.intersect_columns():
             if column in self.join_columns:
-                col_match = column + "_match"
+                col_match = f"{column}_match"
                 match_cnt = len(self.intersect_rows)
                 if not self.only_join_columns():
                     row_cnt = len(self.intersect_rows)
@@ -457,9 +458,9 @@ class PandasCompare(BaseCompare):
                 null_diff = 0
             else:
                 row_cnt = len(self.intersect_rows)
-                col_1 = column + "_" + self.df1_name
-                col_2 = column + "_" + self.df2_name
-                col_match = column + "_match"
+                col_1 = f"{column}_{self.df1_name}"
+                col_2 = f"{column}_{self.df2_name}"
+                col_match = f"{column}_match"
                 match_series = columns_equal(
                     col_1=self.intersect_rows[col_1],
                     col_2=self.intersect_rows[col_2],
@@ -512,9 +513,11 @@ class PandasCompare(BaseCompare):
             )
 
         if match_columns:
-            self.intersect_rows = pd.concat(
-                [self.intersect_rows, pd.DataFrame(match_columns)], axis=1
-            )
+            match_df = pd.DataFrame(match_columns)
+            self._matching_rows_count = int(match_df.all(axis=1).sum())
+            self.intersect_rows = pd.concat([self.intersect_rows, match_df], axis=1)
+        else:
+            self._matching_rows_count = len(self.intersect_rows)
 
     def all_columns_match(self) -> bool:
         """Whether the columns all match in the dataframes."""
@@ -539,11 +542,7 @@ class PandasCompare(BaseCompare):
         int
             Number of matching rows
         """
-        match_columns = []
-        for column in self.intersect_columns():
-            if column not in self.join_columns:
-                match_columns.append(column + "_match")
-        return self.intersect_rows[match_columns].all(axis=1).sum()
+        return self._matching_rows_count
 
     def intersect_rows_match(self) -> bool:
         """Check whether the intersect rows all match."""
