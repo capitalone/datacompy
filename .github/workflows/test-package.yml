@@ -8,7 +8,7 @@
 #   * python 3.10-3.13 breadth comes from the four cheap basic-install jobs,
 #     which exercise all the pandas/polars/base/report/comparator code.
 #   * pandas 2 vs 3 is a real API split, so both appear -- pandas 2.3.3 on the
-#     python 3.10 Spark job (3.10 cannot take pandas 3), pandas 3.0.3 on 3.12.
+#     python 3.10 Spark job (3.10 cannot take pandas 3), pandas 3.1.2 on 3.12.
 #   * spark 3.5 vs 4 is a real API split, so both appear.
 #   * Each Spark track fans its execution MODE out across parallel jobs
 #     (plain / ansi / connect) instead of chaining the modes as steps of one
@@ -127,13 +127,13 @@ jobs:
           # The baseline leg. ANSI mode and Spark Connect run as parallel
           # sibling jobs on this same python/pandas combination.
           - python-version: "3.12"
-            pandas-version: "3.0.3"
+            pandas-version: "3.1.2"
             mode: plain
           - python-version: "3.12"
-            pandas-version: "3.0.3"
+            pandas-version: "3.1.2"
             mode: ansi
           - python-version: "3.12"
-            pandas-version: "3.0.3"
+            pandas-version: "3.1.2"
             mode: connect
 
     steps:
