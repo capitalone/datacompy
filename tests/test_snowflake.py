@@ -437,12 +437,12 @@ def test_compare_table_setter_good(snowflake_session):
     full_toy_table_name_1 = f"{full_table_name}.{toy_table_name_1}"
     full_toy_table_name_2 = f"{full_table_name}.{toy_table_name_2}"
 
-    snowflake_session.write_pandas(
-        df, toy_table_name_1, table_type="temp", auto_create_table=True, overwrite=True
-    )
-    snowflake_session.write_pandas(
-        df, toy_table_name_2, table_type="temp", auto_create_table=True, overwrite=True
-    )
+    for toy_table_name in (toy_table_name_1, toy_table_name_2):
+        snowflake_session.sql(
+            f"CREATE OR REPLACE TEMPORARY TABLE {toy_table_name} "
+            "(ACCT_ID NUMBER, DOLLAR_AMT FLOAT, NAME STRING, FLOAT_FLD FLOAT, DATE_FLD STRING)"
+        ).collect()
+        snowflake_session.write_pandas(df, toy_table_name, auto_create_table=False)
 
     compare = SnowflakeCompare(
         snowflake_session,
@@ -2561,3 +2561,46 @@ def test_sensitive_columns_numeric_types_with_tolerance(snowflake_session):
     assert intersect_rows.loc[0, "C_DF1"] == "*******"
     assert intersect_rows.loc[0, "C_DF2"] == "*******"
     assert intersect_rows.loc[0, "C_MATCH"]
+
+
+def test_symmetric_tolerance(snowflake_session):
+    df1 = snowflake_session.createDataFrame(
+        pd.DataFrame({"ID": [1, 2], "VALUE": [100.0, 1.0]})
+    )
+    df2 = snowflake_session.createDataFrame(
+        pd.DataFrame({"ID": [1, 2], "VALUE": [101.005, 1.0]})
+    )
+
+    # By default the relative tolerance is scaled by df2's values, so swapping
+    # the dataframes changes the result.
+    assert SnowflakeCompare(snowflake_session, df1, df2, ["ID"], rel_tol=0.01).matches()
+    assert not SnowflakeCompare(
+        snowflake_session, df2, df1, ["ID"], rel_tol=0.01
+    ).matches()
+
+    for left, right in [(df1, df2), (df2, df1)]:
+        compare = SnowflakeCompare(
+            snowflake_session,
+            left,
+            right,
+            ["ID"],
+            rel_tol=0.01,
+            symmetric_tolerance=True,
+        )
+        assert compare.matches()
+
+
+def test_all_mismatch_ignore_case(snowflake_session):
+    # all_mismatch must use ignore_case like the match counts do, so a
+    # case-only difference is not reported as a mismatch
+    df1 = snowflake_session.createDataFrame(
+        pd.DataFrame({"ID": [1, 2], "NAME": ["George", "Lucille"]})
+    )
+    df2 = snowflake_session.createDataFrame(
+        pd.DataFrame({"ID": [1, 2], "NAME": ["GEORGE", "Lucy"]})
+    )
+    compare = SnowflakeCompare(snowflake_session, df1, df2, ["ID"], ignore_case=True)
+
+    output = compare.all_mismatch().toPandas()
+
+    assert output["ID"].tolist() == [2]
