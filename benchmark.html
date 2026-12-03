@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Developer Instructions" href="developer_instructions.html"><link rel="prev" title="Report API" href="report_api.html">
 
     <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
-        <title>Benchmarks - datacompy 1.2.0 documentation</title>
+        <title>Benchmarks - datacompy 1.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">datacompy 1.2.0 documentation</div></a>
+      <a href="index.html"><div class="brand">datacompy 1.3.0 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">datacompy 1.2.0 documentation</span>
+  <span class="sidebar-brand-text">datacompy 1.3.0 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -358,6 +358,55 @@ preformance please make an issue, we always welcome contributions.</p>
 <li><p>The native Pandas version is best for small and medium data</p></li>
 </ul>
 </section>
+<section id="sparksqlcompare-column-statistics">
+<h2>SparkSQLCompare column statistics<a class="headerlink" href="#sparksqlcompare-column-statistics" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">SparkSQLCompare</span></code> gathers the statistics for every compared column (match
+count, max diff, null diff) and the row count in a single aggregation, so the
+number of Spark jobs a comparison launches does not grow with the number of
+columns. <code class="docutils literal notranslate"><span class="pre">benchmarks/benchmark_spark_column_stats.py</span></code> times the construction
+of <code class="docutils literal notranslate"><span class="pre">SparkSQLCompare</span></code> (join plus column statistics) on synthetic float
+columns, with about 10% of the values differing:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>benchmarks/benchmark_spark_column_stats.py<span class="w"> </span>--rows<span class="w"> </span><span class="m">1000000</span><span class="w"> </span>--cols<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="m">50</span>
+python<span class="w"> </span>benchmarks/benchmark_spark_column_stats.py<span class="w"> </span>--rows<span class="w"> </span><span class="m">200000</span><span class="w"> </span>--cols<span class="w"> </span><span class="m">200</span>
+</pre></div>
+</div>
+<p>Median of 5 runs on <code class="docutils literal notranslate"><span class="pre">local[*]</span></code> (Apple Silicon laptop, PySpark 4.3), before
+and after the change:</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>rows</p></th>
+<th class="head"><p>columns</p></th>
+<th class="head"><p>before (s / jobs)</p></th>
+<th class="head"><p>after (s / jobs)</p></th>
+<th class="head"><p>speedup</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1,000,000</p></td>
+<td><p>10</p></td>
+<td><p>3.85 / 78</p></td>
+<td><p>2.82 / 36</p></td>
+<td><p>1.4x</p></td>
+</tr>
+<tr class="row-odd"><td><p>1,000,000</p></td>
+<td><p>50</p></td>
+<td><p>19.79 / 238</p></td>
+<td><p>5.22 / 36</p></td>
+<td><p>3.8x</p></td>
+</tr>
+<tr class="row-even"><td><p>200,000</p></td>
+<td><p>200</p></td>
+<td><p>95.48 / 838</p></td>
+<td><p>12.07 / 36</p></td>
+<td><p>7.9x</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The machine was shared with other work while these ran, so the absolute times
+are noisy; the job counts are exact.</p>
+</section>
 </section>
 
         </article>
@@ -419,6 +468,7 @@ preformance please make an issue, we always welcome contributions.</p>
 <li><a class="reference internal" href="#setup-used">Setup used</a></li>
 <li><a class="reference internal" href="#the-data">The Data</a></li>
 <li><a class="reference internal" href="#tldr">TLDR</a></li>
+<li><a class="reference internal" href="#sparksqlcompare-column-statistics">SparkSQLCompare column statistics</a></li>
 </ul>
 </li>
 </ul>
@@ -430,7 +480,7 @@ preformance please make an issue, we always welcome contributions.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6efca38a"></script>
+</div><script src="_static/documentation_options.js?v=1f29e9d3"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

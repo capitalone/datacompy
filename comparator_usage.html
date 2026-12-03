@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Pandas Usage" href="pandas_usage.html"><link rel="prev" title="Command Line Interface" href="cli.html">
 
     <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
-        <title>Comparator Framework Usage - datacompy 1.2.0 documentation</title>
+        <title>Comparator Framework Usage - datacompy 1.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">datacompy 1.2.0 documentation</div></a>
+      <a href="index.html"><div class="brand">datacompy 1.3.0 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">datacompy 1.2.0 documentation</span>
+  <span class="sidebar-brand-text">datacompy 1.3.0 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -296,17 +296,31 @@ When comparing two columns, DataComPy iterates through a list of comparators and
 </div>
 <p>Returning <code class="docutils literal notranslate"><span class="pre">None</span></code> signals to the comparison engine that the comparator could not handle the columns,
 prompting the engine to try the next comparator in the pipeline. If a comparator successfully performs
-a comparison, it should return a boolean Series (for Pandas/Polars) or a boolean Column expression
-(for Spark/Snowflake) indicating which values are equal.</p>
+a comparison, it should return a boolean result whose shape matches the backend:</p>
+<ul class="simple">
+<li><p><strong>Pandas</strong>: a boolean <code class="docutils literal notranslate"><span class="pre">Series</span></code></p></li>
+<li><p><strong>Polars</strong>: a boolean <code class="docutils literal notranslate"><span class="pre">Expr</span></code></p></li>
+<li><p><strong>Spark / Snowflake</strong>: a boolean Column expression</p></li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Polars comparators (built-in and custom) operate on expressions, not materialized
+<code class="docutils literal notranslate"><span class="pre">Series</span></code>. Because an <code class="docutils literal notranslate"><span class="pre">Expr</span></code> does not carry dtype the way a <code class="docutils literal notranslate"><span class="pre">Series</span></code> does,
+Polars <code class="docutils literal notranslate"><span class="pre">compare</span></code> methods take the column dtypes as explicit arguments:
+<code class="docutils literal notranslate"><span class="pre">compare(col1,</span> <span class="pre">col2,</span> <span class="pre">dtype1,</span> <span class="pre">dtype2,</span> <span class="pre">**kwargs)</span></code>. Accept and ignore kwargs you
+do not use.</p>
+</div>
 </section>
 <section id="comparator-pipeline">
 <h3>Comparator Pipeline<a class="headerlink" href="#comparator-pipeline" title="Link to this heading">¶</a></h3>
 <p>When you initiate a <code class="docutils literal notranslate"><span class="pre">Compare</span></code> object, it creates a pipeline of comparators to use.
 If you provide custom comparators via the <code class="docutils literal notranslate"><span class="pre">custom_comparators</span></code> parameter, they are placed
 at the <strong>beginning</strong> of this pipeline.</p>
-<p>The order of execution is:
-1. Your list of custom comparators, in the order you provided them.
-2. DataComPy’s built-in comparators (for arrays, booleans, numerics, and strings).</p>
+<p>The order of execution is:</p>
+<ol class="arabic simple">
+<li><p>Your list of custom comparators, in the order you provided them.</p></li>
+<li><p>DataComPy’s built-in comparators (for arrays, booleans, numerics, and strings).</p></li>
+</ol>
 <p>This ensures that your custom logic is always tried first.</p>
 </section>
 </section>
@@ -318,7 +332,8 @@ at the <strong>beginning</strong> of this pipeline.</p>
 <li><p>Implement the <code class="docutils literal notranslate"><span class="pre">compare</span></code> method.</p></li>
 <li><p>Inside <code class="docutils literal notranslate"><span class="pre">compare</span></code>, add logic to check if your comparator is applicable to the input columns.
 If not, return <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
-<li><p>Add your custom comparison logic and return the boolean result.</p></li>
+<li><p>Add your custom comparison logic and return the boolean result for that backend
+(<code class="docutils literal notranslate"><span class="pre">Series</span></code> for Pandas, <code class="docutils literal notranslate"><span class="pre">Expr</span></code> for Polars, Column expression for Spark/Snowflake).</p></li>
 </ol>
 <section id="example-a-custom-phone-number-comparator">
 <h3>Example: A Custom Phone Number Comparator<a class="headerlink" href="#example-a-custom-phone-number-comparator" title="Link to this heading">¶</a></h3>
@@ -435,6 +450,28 @@ Sample Rows with Unequal Values
 specific data comparison needs.</p>
 </section>
 </section>
+<section id="polars-custom-comparators">
+<h2>Polars Custom Comparators<a class="headerlink" href="#polars-custom-comparators" title="Link to this heading">¶</a></h2>
+<p>The same <code class="docutils literal notranslate"><span class="pre">custom_comparators</span></code> hook works with <code class="docutils literal notranslate"><span class="pre">PolarsCompare</span></code>, but <code class="docutils literal notranslate"><span class="pre">compare</span></code>
+receives expressions plus the two column dtypes instead of <code class="docutils literal notranslate"><span class="pre">Series</span></code> objects:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datacompy.comparator.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseComparator</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">PhoneNumberComparator</span><span class="p">(</span><span class="n">BaseComparator</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">col1</span><span class="p">,</span> <span class="n">col2</span><span class="p">,</span> <span class="n">dtype1</span><span class="p">,</span> <span class="n">dtype2</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="n">string_types</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"String"</span><span class="p">,</span> <span class="s2">"Utf8"</span><span class="p">}</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">dtype1</span><span class="o">.</span><span class="n">base_type</span><span class="p">())</span> <span class="ow">in</span> <span class="n">string_types</span>
+            <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">dtype2</span><span class="o">.</span><span class="n">base_type</span><span class="p">())</span> <span class="ow">in</span> <span class="n">string_types</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">digits</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[^0-9]"</span>
+        <span class="n">norm1</span> <span class="o">=</span> <span class="n">col1</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">replace_all</span><span class="p">(</span><span class="n">digits</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="n">norm2</span> <span class="o">=</span> <span class="n">col2</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">replace_all</span><span class="p">(</span><span class="n">digits</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">norm1</span><span class="o">.</span><span class="n">eq_missing</span><span class="p">(</span><span class="n">norm2</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
 </section>
 
         </article>
@@ -510,6 +547,7 @@ specific data comparison needs.</p>
 <li><a class="reference internal" href="#comparison-with-the-custom-comparator">Comparison With the Custom Comparator</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#polars-custom-comparators">Polars Custom Comparators</a></li>
 </ul>
 </li>
 </ul>
@@ -521,7 +559,7 @@ specific data comparison needs.</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6efca38a"></script>
+</div><script src="_static/documentation_options.js?v=1f29e9d3"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

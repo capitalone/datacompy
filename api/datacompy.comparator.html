@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="prev" title="datacompy.cli package" href="datacompy.cli.html">
 
     <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
-        <title>datacompy.comparator package - datacompy 1.2.0 documentation</title>
+        <title>datacompy.comparator package - datacompy 1.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">datacompy 1.2.0 documentation</div></a>
+      <a href="../index.html"><div class="brand">datacompy 1.3.0 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
   
-  <span class="sidebar-brand-text">datacompy 1.2.0 documentation</span>
+  <span class="sidebar-brand-text">datacompy 1.3.0 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -296,18 +296,20 @@ are equal.</p></li>
 <p>Comparator for array-like columns in Polars.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.array.PolarsArrayLikeComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.array.PolarsArrayLikeComparator.compare" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Expr</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.array.PolarsArrayLikeComparator.compare" title="Link to this definition">¶</a></dt>
 <dd><p>Compare two array like columns for equality.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>col1</strong> (<em>pl.Series</em>) – The first Polars Series to compare.</p></li>
-<li><p><strong>col2</strong> (<em>pl.Series</em>) – The second Polars Series to compare.</p></li>
+<li><p><strong>col1</strong> (<em>pl.Expr</em>) – The first Polars column to compare.</p></li>
+<li><p><strong>col2</strong> (<em>pl.Expr</em>) – The second Polars column to compare.</p></li>
+<li><p><strong>dtype1</strong> (<em>pl.DataType</em>) – The data type of the first column.</p></li>
+<li><p><strong>dtype2</strong> (<em>pl.DataType</em>) – The data type of the second column.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><ul class="simple">
-<li><p><em>pl.Series</em> – A Polars Series of booleans indicating whether the values in <cite>col1</cite> and <cite>col2</cite>
+<li><p><em>pl.Expr</em> – A Polars column of booleans indicating whether the values in <cite>col1</cite> and <cite>col2</cite>
 are equal.</p></li>
 <li><p><em>None</em> – if the columns are not comparable.</p></li>
 </ul>
@@ -465,7 +467,7 @@ an outer merge (which upcasts <code class="docutils literal notranslate"><span c
 <p>Comparator for Boolean columns in Polars.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.boolean.PolarsBooleanComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.boolean.PolarsBooleanComparator.compare" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Expr</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.boolean.PolarsBooleanComparator.compare" title="Link to this definition">¶</a></dt>
 <dd><p>Compare columns when either Polars dtype is Boolean.</p>
 <p>Boolean comparisons are exact and null-safe. When a Boolean column is
 compared with another dtype, normal Polars equality semantics are used;
@@ -473,14 +475,15 @@ for example, <code class="docutils literal notranslate"><span class="pre">True</
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>col1</strong> (<em>pl.Series</em>) – The first Polars Series to compare.</p></li>
-<li><p><strong>col2</strong> (<em>pl.Series</em>) – The second Polars Series to compare.</p></li>
-<li><p><strong>**kwargs</strong> (<em>Any</em>) – Unused; accepted so this comparator matches the pipeline signature.</p></li>
+<li><p><strong>col1</strong> (<em>pl.Expr</em>) – The first Polars column to compare.</p></li>
+<li><p><strong>col2</strong> (<em>pl.Expr</em>) – The second Polars column to compare.</p></li>
+<li><p><strong>dtype1</strong> (<em>pl.DataType</em>) – The data type of the first column.</p></li>
+<li><p><strong>dtype2</strong> (<em>pl.DataType</em>) – The data type of the second column.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><ul class="simple">
-<li><p><em>pl.Series</em> – A Polars Series of booleans indicating whether the values in <cite>col1</cite>
+<li><p><em>pl.Expr</em> – A Polars column of booleans indicating whether the values in <cite>col1</cite>
 and <cite>col2</cite> are equal. Two nulls are treated as equal.</p></li>
 <li><p><em>None</em> – if the columns are not comparable.</p></li>
 </ul>
@@ -623,7 +626,7 @@ column’s precision.</p>
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.numeric.PandasNumericComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.numeric.PandasNumericComparator.compare" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symmetric</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.numeric.PandasNumericComparator.compare" title="Link to this definition">¶</a></dt>
 <dd><p>Compare two Pandas Series for approximate equality within specified tolerances  <cite>rtol</cite> and <cite>atol</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -632,6 +635,10 @@ column’s precision.</p>
 <li><p><strong>col2</strong> (<em>pd.Series</em>) – The second Pandas Series to compare.</p></li>
 <li><p><strong>rtol</strong> (<em>float</em><em>, </em><em>optional</em>) – The relative tolerance to use for comparison. Default is 1e-5.</p></li>
 <li><p><strong>atol</strong> (<em>float</em><em>, </em><em>optional</em>) – The absolute tolerance to use for comparison. Default is 1e-8.</p></li>
+<li><p><strong>symmetric</strong> (<em>bool</em><em>, </em><em>optional</em>) – Use symmetric <code class="docutils literal notranslate"><span class="pre">math.isclose</span></code> tolerance semantics,
+<code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">max(rtol</span> <span class="pre">*</span> <span class="pre">max(|a|,</span> <span class="pre">|b|),</span> <span class="pre">atol)</span></code>, instead of the default
+<code class="docutils literal notranslate"><span class="pre">np.isclose</span></code> semantics, <code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">atol</span> <span class="pre">+</span> <span class="pre">rtol</span> <span class="pre">*</span> <span class="pre">|b|</span></code>, which
+depend on the order of the columns. Default is False.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -645,7 +652,8 @@ are approximately equal within the given tolerances.</p></li>
 </dl>
 <p class="rubric">Notes</p>
 <ul class="simple">
-<li><p>The comparison uses <cite>np.isclose</cite> to check for approximate equality, except
+<li><p>The comparison uses <cite>np.isclose</cite> (or <cite>math.isclose</cite> semantics when
+<code class="docutils literal notranslate"><span class="pre">symmetric=True</span></code>) to check for approximate equality, except
 when both columns are integer types with zero tolerance, where values are
 compared exactly because float64 cannot distinguish integers above 2**53.</p></li>
 <li><p>If the series cannot be directly compared due to numeric type mismatches,
@@ -672,20 +680,25 @@ values is returned.</p></li>
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.numeric.PolarsNumericComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.numeric.PolarsNumericComparator.compare" title="Link to this definition">¶</a></dt>
-<dd><p>Compare two Polars Series for approximate equality within specified tolerances <cite>rtol</cite> and <cite>atol</cite>.</p>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symmetric</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Expr</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.numeric.PolarsNumericComparator.compare" title="Link to this definition">¶</a></dt>
+<dd><p>Compare two Polars column for approximate equality within specified tolerances <cite>rtol</cite> and <cite>atol</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>col1</strong> (<em>pl.Series</em>) – The first Polars Series to compare.</p></li>
-<li><p><strong>col2</strong> (<em>pl.Series</em>) – The second Polars Series to compare.</p></li>
+<li><p><strong>col1</strong> (<em>pl.Expr</em>) – The first Polars column to compare.</p></li>
+<li><p><strong>col2</strong> (<em>pl.Expr</em>) – The second Polars column to compare.</p></li>
+<li><p><strong>dtype1</strong> (<em>pl.DataType</em>) – The data type of the first column.</p></li>
+<li><p><strong>dtype2</strong> (<em>pl.DataType</em>) – The data type of the second column.</p></li>
 <li><p><strong>rtol</strong> (<em>float</em><em>, </em><em>optional</em>) – The relative tolerance to use for comparison. Default is 1e-5.</p></li>
 <li><p><strong>atol</strong> (<em>float</em><em>, </em><em>optional</em>) – The absolute tolerance to use for comparison. Default is 1e-8.</p></li>
+<li><p><strong>symmetric</strong> (<em>bool</em><em>, </em><em>optional</em>) – Use symmetric <code class="docutils literal notranslate"><span class="pre">math.isclose</span></code> semantics,
+<code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">max(rtol</span> <span class="pre">*</span> <span class="pre">max(|a|,</span> <span class="pre">|b|),</span> <span class="pre">atol)</span></code>, so the result does not
+depend on the order of the columns. Default is False.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><ul class="simple">
-<li><p><em>pl.Series</em> – A Polars Series of booleans indicating whether the values in <cite>col1</cite> and <cite>col2</cite>
+<li><p><em>pl.Expr</em> – A Polars column of booleans indicating whether the values in <cite>col1</cite> and <cite>col2</cite>
 are approximately equal within the given tolerances.</p></li>
 <li><p><em>None</em> – if the columns are not comparable.</p></li>
 </ul>
@@ -694,11 +707,12 @@ are approximately equal within the given tolerances.</p></li>
 </dl>
 <p class="rubric">Notes</p>
 <ul class="simple">
-<li><p>The comparison uses <cite>np.isclose</cite> to check for approximate equality.</p></li>
-<li><p>If the series cannot be directly compared due to numeric type mismatches,
-If casting fails, a series of <cite>False</cite> values is returned.</p></li>
-<li><p>If the Series shapes do not match, and neither type is numeric a <cite>None</cite>
-values is returned.</p></li>
+<li><p>The comparison uses <code class="docutils literal notranslate"><span class="pre">np.isclose</span></code> semantics for approximate equality,
+or symmetric <code class="docutils literal notranslate"><span class="pre">math.isclose</span></code> semantics when <code class="docutils literal notranslate"><span class="pre">symmetric=True</span></code>.</p></li>
+<li><p>Numeric values are cast to <code class="docutils literal notranslate"><span class="pre">Float64</span></code> before comparing, except integer
+columns with zero tolerances, which use <code class="docutils literal notranslate"><span class="pre">eq_missing</span></code> to avoid float
+precision loss above <code class="docutils literal notranslate"><span class="pre">2**53</span></code>.</p></li>
+<li><p>If either dtype is not numeric, <code class="docutils literal notranslate"><span class="pre">None</span></code> is returned.</p></li>
 </ul>
 </dd></dl>
 
@@ -719,7 +733,7 @@ values is returned.</p></li>
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.numeric.SnowflakeNumericComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataframe</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataFrame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col_match</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">DataFrame</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.numeric.SnowflakeNumericComparator.compare" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataframe</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataFrame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col_match</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symmetric</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">DataFrame</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.numeric.SnowflakeNumericComparator.compare" title="Link to this definition">¶</a></dt>
 <dd><p>Compare two columns in a Snowpark DataFrame for approximate equality within specified tolerances <cite>rtol</cite> and <cite>atol</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -730,6 +744,10 @@ values is returned.</p></li>
 <li><p><strong>col_match</strong> (<em>str</em>) – The name of the output column that will store the comparison results.</p></li>
 <li><p><strong>rtol</strong> (<em>float</em><em>, </em><em>optional</em>) – The relative tolerance to use for comparison. Default is 1e-5.</p></li>
 <li><p><strong>atol</strong> (<em>float</em><em>, </em><em>optional</em>) – The absolute tolerance to use for comparison. Default is 1e-8.</p></li>
+<li><p><strong>symmetric</strong> (<em>bool</em><em>, </em><em>optional</em>) – Use symmetric <code class="docutils literal notranslate"><span class="pre">math.isclose</span></code> tolerance semantics,
+<code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">max(rtol</span> <span class="pre">*</span> <span class="pre">max(|a|,</span> <span class="pre">|b|),</span> <span class="pre">atol)</span></code>, instead of the default
+<code class="docutils literal notranslate"><span class="pre">np.isclose</span></code> semantics, <code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">atol</span> <span class="pre">+</span> <span class="pre">rtol</span> <span class="pre">*</span> <span class="pre">|b|</span></code>, which
+depend on the order of the columns. Default is False.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -768,7 +786,7 @@ incorrect comparisons.</p></li>
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.numeric.SparkNumericComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataframe</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataFrame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Column</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.numeric.SparkNumericComparator.compare" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataframe</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataFrame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symmetric</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Column</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.numeric.SparkNumericComparator.compare" title="Link to this definition">¶</a></dt>
 <dd><p>Compare two columns in a PySpark DataFrame for approximate equality within specified tolerances <cite>rtol</cite> and <cite>atol</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -778,6 +796,10 @@ incorrect comparisons.</p></li>
 <li><p><strong>col2</strong> (<em>str</em>) – The name of the second column to compare.</p></li>
 <li><p><strong>rtol</strong> (<em>float</em><em>, </em><em>optional</em>) – The relative tolerance to use for comparison. Default is 1e-5.</p></li>
 <li><p><strong>atol</strong> (<em>float</em><em>, </em><em>optional</em>) – The absolute tolerance to use for comparison. Default is 1e-8.</p></li>
+<li><p><strong>symmetric</strong> (<em>bool</em><em>, </em><em>optional</em>) – Use symmetric <code class="docutils literal notranslate"><span class="pre">math.isclose</span></code> tolerance semantics,
+<code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">max(rtol</span> <span class="pre">*</span> <span class="pre">max(|a|,</span> <span class="pre">|b|),</span> <span class="pre">atol)</span></code>, instead of the default
+<code class="docutils literal notranslate"><span class="pre">np.isclose</span></code> semantics, <code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">atol</span> <span class="pre">+</span> <span class="pre">rtol</span> <span class="pre">*</span> <span class="pre">|b|</span></code>, which
+depend on the order of the columns. Default is False.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -870,33 +892,55 @@ Handles missing values by treating nulls as equal.</p></li>
 <p>Comparator for string / temporal / date columns in Polars.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.string.PolarsStringComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_space</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_case</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.string.PolarsStringComparator.compare" title="Link to this definition">¶</a></dt>
-<dd><p>Compare two Polars Series column-wise, taking into account optional normalization for spaces and case sensitivity.</p>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_space</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_case</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Expr</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.string.PolarsStringComparator.compare" title="Link to this definition">¶</a></dt>
+<dd><p>Compare two Polars columns, taking into account optional normalization for spaces and case sensitivity.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>col1</strong> (<em>pl.Series</em>) – The first Polars Series to compare.</p></li>
-<li><p><strong>col2</strong> (<em>pl.Series</em>) – The second Polars Series to compare.</p></li>
+<li><p><strong>col1</strong> (<em>pl.Expr</em>) – The first Polars column to compare.</p></li>
+<li><p><strong>col2</strong> (<em>pl.Expr</em>) – The second Polars column to compare.</p></li>
+<li><p><strong>dtype1</strong> (<em>pl.DataType</em>) – The data type of the first column.</p></li>
+<li><p><strong>dtype2</strong> (<em>pl.DataType</em>) – The data type of the second column.</p></li>
 <li><p><strong>ignore_space</strong> (<em>bool</em>) – Whether to ignore leading and trailing whitespace when comparing strings.</p></li>
 <li><p><strong>ignore_case</strong> (<em>bool</em>) – Whether to ignore case when comparing strings.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><ul class="simple">
-<li><p><em>pl.Series</em> – A Polars Series of boolean values where each element indicates
+<li><p><em>pl.Expr</em> – A Polars column of boolean values where each element indicates
 whether the corresponding elements in <cite>col1</cite> and <cite>col2</cite> are equal.
 Handles missing values by treating nulls as equal.</p></li>
-<li><p><em>None</em> – if the columns are not comparable.</p></li>
+<li><p><em>None</em> – If the columns are not comparable.</p></li>
 </ul>
 </p>
 </dd>
-<dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>Exception</strong> – If the comparison fails due to incompatible types or other issues,
-    attempts to cast both columns to strings for comparison. If this
-    also fails, returns a Series of <cite>False</cite> values with the same length
-    as <cite>col1</cite>.</p>
-</dd>
 </dl>
+<p class="rubric">Notes</p>
+<p>Casting depends on the pair of dtypes:</p>
+<ul class="simple">
+<li><p>String and <code class="docutils literal notranslate"><span class="pre">Date</span></code> / <code class="docutils literal notranslate"><span class="pre">Datetime</span></code>: the string column is parsed with
+<code class="docutils literal notranslate"><span class="pre">str.to_datetime(strict=False)</span></code>, so a <code class="docutils literal notranslate"><span class="pre">Date</span></code> matches a string
+with a midnight time component. A string that fails to parse is
+treated as null, so it matches a null and nothing else. Against a
+time zone aware <code class="docutils literal notranslate"><span class="pre">Datetime</span></code>, strings are parsed in that column’s
+time zone: strings with an offset are converted to it, and strings
+without one are read as local times in it.</p></li>
+<li><p>String and String, or either side <code class="docutils literal notranslate"><span class="pre">Null</span></code>: no cast is applied. String
+columns are normalized according to <code class="docutils literal notranslate"><span class="pre">ignore_space</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ignore_case</span></code> before comparing.</p></li>
+<li><p>Two <code class="docutils literal notranslate"><span class="pre">Datetime</span></code> columns with different time zones (including time
+zone aware versus naive): not reconciled. Every row compares as
+<code class="docutils literal notranslate"><span class="pre">False</span></code> unless both values are null.</p></li>
+<li><p>Two temporal columns of the same base type, or <code class="docutils literal notranslate"><span class="pre">Date</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Datetime</span></code>: compared directly, so Polars upcasts <code class="docutils literal notranslate"><span class="pre">Date</span></code> to
+<code class="docutils literal notranslate"><span class="pre">Datetime</span></code> and aligns time units.</p></li>
+<li><p>Two temporal columns of different base types (for example <code class="docutils literal notranslate"><span class="pre">Date</span></code>
+and <code class="docutils literal notranslate"><span class="pre">Time</span></code>): both are cast to <code class="docutils literal notranslate"><span class="pre">String</span></code> and compared as text.</p></li>
+<li><p>Two <code class="docutils literal notranslate"><span class="pre">Categorical</span></code> columns: both are cast to <code class="docutils literal notranslate"><span class="pre">String</span></code> and compared
+without the whitespace and case normalization. The cast avoids a
+<code class="docutils literal notranslate"><span class="pre">StringCacheMismatchError</span></code> on older Polars when the columns were
+built without a shared string cache.</p></li>
+</ul>
 </dd></dl>
 
 </dd></dl>
@@ -1024,34 +1068,37 @@ values don’t match.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="datacompy.comparator.string.polars_compare_string_and_date_columns">
-<span class="sig-prename descclassname"><span class="pre">datacompy.comparator.string.</span></span><span class="sig-name descname"><span class="pre">polars_compare_string_and_date_columns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col_1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col_2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span></span></span><a class="headerlink" href="#datacompy.comparator.string.polars_compare_string_and_date_columns" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">datacompy.comparator.string.</span></span><span class="sig-name descname"><span class="pre">polars_compare_string_and_date_columns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col_1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col_2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Expr</span></span></span><a class="headerlink" href="#datacompy.comparator.string.polars_compare_string_and_date_columns" title="Link to this definition">¶</a></dt>
 <dd><p>Compare a string column and date column, value-wise.</p>
 <p>This tries to convert a string column to a date column and compare that way.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>col_1</strong> (<em>Polars.Series</em>) – The first column to look at</p></li>
-<li><p><strong>col_2</strong> (<em>Polars.Series</em>) – The second column</p></li>
+<li><p><strong>col_1</strong> (<em>pl.Expr</em>) – The first column to look at</p></li>
+<li><p><strong>col_2</strong> (<em>pl.Expr</em>) – The second column</p></li>
+<li><p><strong>dtype1</strong> (<em>pl.DataType</em>) – The data type of the first column.</p></li>
+<li><p><strong>dtype2</strong> (<em>pl.DataType</em>) – The data type of the second column.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A series of Boolean values.  True == the values match, False == the
+<dd class="field-even"><p>A column of Boolean values.  True == the values match, False == the
 values don’t match.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Polars.Series</p>
+<dd class="field-odd"><p>pl.Expr</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="datacompy.comparator.string.polars_normalize_string_column">
-<span class="sig-prename descclassname"><span class="pre">datacompy.comparator.string.</span></span><span class="sig-name descname"><span class="pre">polars_normalize_string_column</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">column</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_spaces</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_case</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span></span></span><a class="headerlink" href="#datacompy.comparator.string.polars_normalize_string_column" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">datacompy.comparator.string.</span></span><span class="sig-name descname"><span class="pre">polars_normalize_string_column</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">column</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_spaces</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_case</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Expr</span></span></span><a class="headerlink" href="#datacompy.comparator.string.polars_normalize_string_column" title="Link to this definition">¶</a></dt>
 <dd><p>Normalize a string column by converting to upper case and stripping whitespace.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>column</strong> (<em>pl.Series</em>) – The column to normalize</p></li>
+<li><p><strong>column</strong> (<em>pl.Expr</em>) – The column to normalize</p></li>
+<li><p><strong>dtype</strong> (<em>pl.DataType</em>) – The data type of the column</p></li>
 <li><p><strong>ignore_spaces</strong> (<em>bool</em>) – Whether to ignore spaces when normalizing</p></li>
 <li><p><strong>ignore_case</strong> (<em>bool</em>) – Whether to ignore case when normalizing</p></li>
 </ul>
@@ -1060,7 +1107,7 @@ values don’t match.</p>
 <dd class="field-even"><p>The normalized column</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>pl.Series</p>
+<dd class="field-odd"><p>pl.Expr</p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
@@ -1333,7 +1380,7 @@ an outer merge (which upcasts <code class="docutils literal notranslate"><span c
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.PandasNumericComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.PandasNumericComparator.compare" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symmetric</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.PandasNumericComparator.compare" title="Link to this definition">¶</a></dt>
 <dd><p>Compare two Pandas Series for approximate equality within specified tolerances  <cite>rtol</cite> and <cite>atol</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1342,6 +1389,10 @@ an outer merge (which upcasts <code class="docutils literal notranslate"><span c
 <li><p><strong>col2</strong> (<em>pd.Series</em>) – The second Pandas Series to compare.</p></li>
 <li><p><strong>rtol</strong> (<em>float</em><em>, </em><em>optional</em>) – The relative tolerance to use for comparison. Default is 1e-5.</p></li>
 <li><p><strong>atol</strong> (<em>float</em><em>, </em><em>optional</em>) – The absolute tolerance to use for comparison. Default is 1e-8.</p></li>
+<li><p><strong>symmetric</strong> (<em>bool</em><em>, </em><em>optional</em>) – Use symmetric <code class="docutils literal notranslate"><span class="pre">math.isclose</span></code> tolerance semantics,
+<code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">max(rtol</span> <span class="pre">*</span> <span class="pre">max(|a|,</span> <span class="pre">|b|),</span> <span class="pre">atol)</span></code>, instead of the default
+<code class="docutils literal notranslate"><span class="pre">np.isclose</span></code> semantics, <code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">atol</span> <span class="pre">+</span> <span class="pre">rtol</span> <span class="pre">*</span> <span class="pre">|b|</span></code>, which
+depend on the order of the columns. Default is False.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1355,7 +1406,8 @@ are approximately equal within the given tolerances.</p></li>
 </dl>
 <p class="rubric">Notes</p>
 <ul class="simple">
-<li><p>The comparison uses <cite>np.isclose</cite> to check for approximate equality, except
+<li><p>The comparison uses <cite>np.isclose</cite> (or <cite>math.isclose</cite> semantics when
+<code class="docutils literal notranslate"><span class="pre">symmetric=True</span></code>) to check for approximate equality, except
 when both columns are integer types with zero tolerance, where values are
 compared exactly because float64 cannot distinguish integers above 2**53.</p></li>
 <li><p>If the series cannot be directly compared due to numeric type mismatches,
@@ -1426,18 +1478,20 @@ Handles missing values by treating nulls as equal.</p></li>
 <p>Comparator for array-like columns in Polars.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.PolarsArrayLikeComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.PolarsArrayLikeComparator.compare" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Expr</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.PolarsArrayLikeComparator.compare" title="Link to this definition">¶</a></dt>
 <dd><p>Compare two array like columns for equality.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>col1</strong> (<em>pl.Series</em>) – The first Polars Series to compare.</p></li>
-<li><p><strong>col2</strong> (<em>pl.Series</em>) – The second Polars Series to compare.</p></li>
+<li><p><strong>col1</strong> (<em>pl.Expr</em>) – The first Polars column to compare.</p></li>
+<li><p><strong>col2</strong> (<em>pl.Expr</em>) – The second Polars column to compare.</p></li>
+<li><p><strong>dtype1</strong> (<em>pl.DataType</em>) – The data type of the first column.</p></li>
+<li><p><strong>dtype2</strong> (<em>pl.DataType</em>) – The data type of the second column.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><ul class="simple">
-<li><p><em>pl.Series</em> – A Polars Series of booleans indicating whether the values in <cite>col1</cite> and <cite>col2</cite>
+<li><p><em>pl.Expr</em> – A Polars column of booleans indicating whether the values in <cite>col1</cite> and <cite>col2</cite>
 are equal.</p></li>
 <li><p><em>None</em> – if the columns are not comparable.</p></li>
 </ul>
@@ -1455,7 +1509,7 @@ are equal.</p></li>
 <p>Comparator for Boolean columns in Polars.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.PolarsBooleanComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.PolarsBooleanComparator.compare" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Expr</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.PolarsBooleanComparator.compare" title="Link to this definition">¶</a></dt>
 <dd><p>Compare columns when either Polars dtype is Boolean.</p>
 <p>Boolean comparisons are exact and null-safe. When a Boolean column is
 compared with another dtype, normal Polars equality semantics are used;
@@ -1463,14 +1517,15 @@ for example, <code class="docutils literal notranslate"><span class="pre">True</
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>col1</strong> (<em>pl.Series</em>) – The first Polars Series to compare.</p></li>
-<li><p><strong>col2</strong> (<em>pl.Series</em>) – The second Polars Series to compare.</p></li>
-<li><p><strong>**kwargs</strong> (<em>Any</em>) – Unused; accepted so this comparator matches the pipeline signature.</p></li>
+<li><p><strong>col1</strong> (<em>pl.Expr</em>) – The first Polars column to compare.</p></li>
+<li><p><strong>col2</strong> (<em>pl.Expr</em>) – The second Polars column to compare.</p></li>
+<li><p><strong>dtype1</strong> (<em>pl.DataType</em>) – The data type of the first column.</p></li>
+<li><p><strong>dtype2</strong> (<em>pl.DataType</em>) – The data type of the second column.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><ul class="simple">
-<li><p><em>pl.Series</em> – A Polars Series of booleans indicating whether the values in <cite>col1</cite>
+<li><p><em>pl.Expr</em> – A Polars column of booleans indicating whether the values in <cite>col1</cite>
 and <cite>col2</cite> are equal. Two nulls are treated as equal.</p></li>
 <li><p><em>None</em> – if the columns are not comparable.</p></li>
 </ul>
@@ -1505,20 +1560,25 @@ Spark reports a match here, so the pair is left to fall through.</p>
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.PolarsNumericComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.PolarsNumericComparator.compare" title="Link to this definition">¶</a></dt>
-<dd><p>Compare two Polars Series for approximate equality within specified tolerances <cite>rtol</cite> and <cite>atol</cite>.</p>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symmetric</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Expr</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.PolarsNumericComparator.compare" title="Link to this definition">¶</a></dt>
+<dd><p>Compare two Polars column for approximate equality within specified tolerances <cite>rtol</cite> and <cite>atol</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>col1</strong> (<em>pl.Series</em>) – The first Polars Series to compare.</p></li>
-<li><p><strong>col2</strong> (<em>pl.Series</em>) – The second Polars Series to compare.</p></li>
+<li><p><strong>col1</strong> (<em>pl.Expr</em>) – The first Polars column to compare.</p></li>
+<li><p><strong>col2</strong> (<em>pl.Expr</em>) – The second Polars column to compare.</p></li>
+<li><p><strong>dtype1</strong> (<em>pl.DataType</em>) – The data type of the first column.</p></li>
+<li><p><strong>dtype2</strong> (<em>pl.DataType</em>) – The data type of the second column.</p></li>
 <li><p><strong>rtol</strong> (<em>float</em><em>, </em><em>optional</em>) – The relative tolerance to use for comparison. Default is 1e-5.</p></li>
 <li><p><strong>atol</strong> (<em>float</em><em>, </em><em>optional</em>) – The absolute tolerance to use for comparison. Default is 1e-8.</p></li>
+<li><p><strong>symmetric</strong> (<em>bool</em><em>, </em><em>optional</em>) – Use symmetric <code class="docutils literal notranslate"><span class="pre">math.isclose</span></code> semantics,
+<code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">max(rtol</span> <span class="pre">*</span> <span class="pre">max(|a|,</span> <span class="pre">|b|),</span> <span class="pre">atol)</span></code>, so the result does not
+depend on the order of the columns. Default is False.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><ul class="simple">
-<li><p><em>pl.Series</em> – A Polars Series of booleans indicating whether the values in <cite>col1</cite> and <cite>col2</cite>
+<li><p><em>pl.Expr</em> – A Polars column of booleans indicating whether the values in <cite>col1</cite> and <cite>col2</cite>
 are approximately equal within the given tolerances.</p></li>
 <li><p><em>None</em> – if the columns are not comparable.</p></li>
 </ul>
@@ -1527,11 +1587,12 @@ are approximately equal within the given tolerances.</p></li>
 </dl>
 <p class="rubric">Notes</p>
 <ul class="simple">
-<li><p>The comparison uses <cite>np.isclose</cite> to check for approximate equality.</p></li>
-<li><p>If the series cannot be directly compared due to numeric type mismatches,
-If casting fails, a series of <cite>False</cite> values is returned.</p></li>
-<li><p>If the Series shapes do not match, and neither type is numeric a <cite>None</cite>
-values is returned.</p></li>
+<li><p>The comparison uses <code class="docutils literal notranslate"><span class="pre">np.isclose</span></code> semantics for approximate equality,
+or symmetric <code class="docutils literal notranslate"><span class="pre">math.isclose</span></code> semantics when <code class="docutils literal notranslate"><span class="pre">symmetric=True</span></code>.</p></li>
+<li><p>Numeric values are cast to <code class="docutils literal notranslate"><span class="pre">Float64</span></code> before comparing, except integer
+columns with zero tolerances, which use <code class="docutils literal notranslate"><span class="pre">eq_missing</span></code> to avoid float
+precision loss above <code class="docutils literal notranslate"><span class="pre">2**53</span></code>.</p></li>
+<li><p>If either dtype is not numeric, <code class="docutils literal notranslate"><span class="pre">None</span></code> is returned.</p></li>
 </ul>
 </dd></dl>
 
@@ -1544,33 +1605,55 @@ values is returned.</p></li>
 <p>Comparator for string / temporal / date columns in Polars.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.PolarsStringComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Series</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_space</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_case</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Series</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.PolarsStringComparator.compare" title="Link to this definition">¶</a></dt>
-<dd><p>Compare two Polars Series column-wise, taking into account optional normalization for spaces and case sensitivity.</p>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataType</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_space</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_case</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Expr</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.PolarsStringComparator.compare" title="Link to this definition">¶</a></dt>
+<dd><p>Compare two Polars columns, taking into account optional normalization for spaces and case sensitivity.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>col1</strong> (<em>pl.Series</em>) – The first Polars Series to compare.</p></li>
-<li><p><strong>col2</strong> (<em>pl.Series</em>) – The second Polars Series to compare.</p></li>
+<li><p><strong>col1</strong> (<em>pl.Expr</em>) – The first Polars column to compare.</p></li>
+<li><p><strong>col2</strong> (<em>pl.Expr</em>) – The second Polars column to compare.</p></li>
+<li><p><strong>dtype1</strong> (<em>pl.DataType</em>) – The data type of the first column.</p></li>
+<li><p><strong>dtype2</strong> (<em>pl.DataType</em>) – The data type of the second column.</p></li>
 <li><p><strong>ignore_space</strong> (<em>bool</em>) – Whether to ignore leading and trailing whitespace when comparing strings.</p></li>
 <li><p><strong>ignore_case</strong> (<em>bool</em>) – Whether to ignore case when comparing strings.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><ul class="simple">
-<li><p><em>pl.Series</em> – A Polars Series of boolean values where each element indicates
+<li><p><em>pl.Expr</em> – A Polars column of boolean values where each element indicates
 whether the corresponding elements in <cite>col1</cite> and <cite>col2</cite> are equal.
 Handles missing values by treating nulls as equal.</p></li>
-<li><p><em>None</em> – if the columns are not comparable.</p></li>
+<li><p><em>None</em> – If the columns are not comparable.</p></li>
 </ul>
 </p>
 </dd>
-<dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>Exception</strong> – If the comparison fails due to incompatible types or other issues,
-    attempts to cast both columns to strings for comparison. If this
-    also fails, returns a Series of <cite>False</cite> values with the same length
-    as <cite>col1</cite>.</p>
-</dd>
 </dl>
+<p class="rubric">Notes</p>
+<p>Casting depends on the pair of dtypes:</p>
+<ul class="simple">
+<li><p>String and <code class="docutils literal notranslate"><span class="pre">Date</span></code> / <code class="docutils literal notranslate"><span class="pre">Datetime</span></code>: the string column is parsed with
+<code class="docutils literal notranslate"><span class="pre">str.to_datetime(strict=False)</span></code>, so a <code class="docutils literal notranslate"><span class="pre">Date</span></code> matches a string
+with a midnight time component. A string that fails to parse is
+treated as null, so it matches a null and nothing else. Against a
+time zone aware <code class="docutils literal notranslate"><span class="pre">Datetime</span></code>, strings are parsed in that column’s
+time zone: strings with an offset are converted to it, and strings
+without one are read as local times in it.</p></li>
+<li><p>String and String, or either side <code class="docutils literal notranslate"><span class="pre">Null</span></code>: no cast is applied. String
+columns are normalized according to <code class="docutils literal notranslate"><span class="pre">ignore_space</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ignore_case</span></code> before comparing.</p></li>
+<li><p>Two <code class="docutils literal notranslate"><span class="pre">Datetime</span></code> columns with different time zones (including time
+zone aware versus naive): not reconciled. Every row compares as
+<code class="docutils literal notranslate"><span class="pre">False</span></code> unless both values are null.</p></li>
+<li><p>Two temporal columns of the same base type, or <code class="docutils literal notranslate"><span class="pre">Date</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Datetime</span></code>: compared directly, so Polars upcasts <code class="docutils literal notranslate"><span class="pre">Date</span></code> to
+<code class="docutils literal notranslate"><span class="pre">Datetime</span></code> and aligns time units.</p></li>
+<li><p>Two temporal columns of different base types (for example <code class="docutils literal notranslate"><span class="pre">Date</span></code>
+and <code class="docutils literal notranslate"><span class="pre">Time</span></code>): both are cast to <code class="docutils literal notranslate"><span class="pre">String</span></code> and compared as text.</p></li>
+<li><p>Two <code class="docutils literal notranslate"><span class="pre">Categorical</span></code> columns: both are cast to <code class="docutils literal notranslate"><span class="pre">String</span></code> and compared
+without the whitespace and case normalization. The cast avoids a
+<code class="docutils literal notranslate"><span class="pre">StringCacheMismatchError</span></code> on older Polars when the columns were
+built without a shared string cache.</p></li>
+</ul>
 </dd></dl>
 
 </dd></dl>
@@ -1674,7 +1757,7 @@ falls through to the rest of the pipeline.</p>
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.SnowflakeNumericComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataframe</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataFrame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col_match</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">DataFrame</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.SnowflakeNumericComparator.compare" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataframe</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataFrame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col_match</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symmetric</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">DataFrame</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.SnowflakeNumericComparator.compare" title="Link to this definition">¶</a></dt>
 <dd><p>Compare two columns in a Snowpark DataFrame for approximate equality within specified tolerances <cite>rtol</cite> and <cite>atol</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1685,6 +1768,10 @@ falls through to the rest of the pipeline.</p>
 <li><p><strong>col_match</strong> (<em>str</em>) – The name of the output column that will store the comparison results.</p></li>
 <li><p><strong>rtol</strong> (<em>float</em><em>, </em><em>optional</em>) – The relative tolerance to use for comparison. Default is 1e-5.</p></li>
 <li><p><strong>atol</strong> (<em>float</em><em>, </em><em>optional</em>) – The absolute tolerance to use for comparison. Default is 1e-8.</p></li>
+<li><p><strong>symmetric</strong> (<em>bool</em><em>, </em><em>optional</em>) – Use symmetric <code class="docutils literal notranslate"><span class="pre">math.isclose</span></code> tolerance semantics,
+<code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">max(rtol</span> <span class="pre">*</span> <span class="pre">max(|a|,</span> <span class="pre">|b|),</span> <span class="pre">atol)</span></code>, instead of the default
+<code class="docutils literal notranslate"><span class="pre">np.isclose</span></code> semantics, <code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">atol</span> <span class="pre">+</span> <span class="pre">rtol</span> <span class="pre">*</span> <span class="pre">|b|</span></code>, which
+depend on the order of the columns. Default is False.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1842,7 +1929,7 @@ column’s precision.</p>
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="datacompy.comparator.SparkNumericComparator.compare">
-<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataframe</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataFrame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Column</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.SparkNumericComparator.compare" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">compare</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataframe</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">DataFrame</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col1</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">col2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-08</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symmetric</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Column</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#datacompy.comparator.SparkNumericComparator.compare" title="Link to this definition">¶</a></dt>
 <dd><p>Compare two columns in a PySpark DataFrame for approximate equality within specified tolerances <cite>rtol</cite> and <cite>atol</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1852,6 +1939,10 @@ column’s precision.</p>
 <li><p><strong>col2</strong> (<em>str</em>) – The name of the second column to compare.</p></li>
 <li><p><strong>rtol</strong> (<em>float</em><em>, </em><em>optional</em>) – The relative tolerance to use for comparison. Default is 1e-5.</p></li>
 <li><p><strong>atol</strong> (<em>float</em><em>, </em><em>optional</em>) – The absolute tolerance to use for comparison. Default is 1e-8.</p></li>
+<li><p><strong>symmetric</strong> (<em>bool</em><em>, </em><em>optional</em>) – Use symmetric <code class="docutils literal notranslate"><span class="pre">math.isclose</span></code> tolerance semantics,
+<code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">max(rtol</span> <span class="pre">*</span> <span class="pre">max(|a|,</span> <span class="pre">|b|),</span> <span class="pre">atol)</span></code>, instead of the default
+<code class="docutils literal notranslate"><span class="pre">np.isclose</span></code> semantics, <code class="docutils literal notranslate"><span class="pre">|a</span> <span class="pre">-</span> <span class="pre">b|</span> <span class="pre">&lt;=</span> <span class="pre">atol</span> <span class="pre">+</span> <span class="pre">rtol</span> <span class="pre">*</span> <span class="pre">|b|</span></code>, which
+depend on the order of the columns. Default is False.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -2139,7 +2230,7 @@ incorrect comparisons.</p></li>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=6efca38a"></script>
+</div><script src="../_static/documentation_options.js?v=1f29e9d3"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

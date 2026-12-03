@@ -6,7 +6,7 @@
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Comparator Framework Usage" href="comparator_usage.html"><link rel="prev" title="Installation" href="install.html">
 
     <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
-        <title>Command Line Interface - datacompy 1.2.0 documentation</title>
+        <title>Command Line Interface - datacompy 1.3.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -161,7 +161,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">datacompy 1.2.0 documentation</div></a>
+      <a href="index.html"><div class="brand">datacompy 1.3.0 documentation</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -182,7 +182,7 @@
       
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
   
-  <span class="sidebar-brand-text">datacompy 1.2.0 documentation</span>
+  <span class="sidebar-brand-text">datacompy 1.3.0 documentation</span>
   
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
@@ -395,6 +395,14 @@ datacompy<span class="w"> </span>compare<span class="w"> </span>--left<span clas
 </div>
 <p>The two forms cannot be mixed on the same flag, because the library takes either
 a single tolerance or a per column mapping.</p>
+<p>By default a value matches when <code class="docutils literal notranslate"><span class="pre">|left</span> <span class="pre">-</span> <span class="pre">right|</span> <span class="pre">&lt;=</span> <span class="pre">abs_tol</span> <span class="pre">+</span> <span class="pre">rel_tol</span> <span class="pre">*</span> <span class="pre">|right|</span></code>,
+the same rule as <code class="docutils literal notranslate"><span class="pre">numpy.isclose</span></code>, so swapping <code class="docutils literal notranslate"><span class="pre">--left</span></code> and <code class="docutils literal notranslate"><span class="pre">--right</span></code> can
+change the result. <code class="docutils literal notranslate"><span class="pre">--symmetric-tolerance</span></code> uses the <code class="docutils literal notranslate"><span class="pre">math.isclose</span></code> rule,
+<code class="docutils literal notranslate"><span class="pre">|left</span> <span class="pre">-</span> <span class="pre">right|</span> <span class="pre">&lt;=</span> <span class="pre">max(rel_tol</span> <span class="pre">*</span> <span class="pre">max(|left|,</span> <span class="pre">|right|),</span> <span class="pre">abs_tol)</span></code>, instead.
+It takes the larger of the two tolerances rather than adding them, so with both
+set it can be stricter than the default. For example, <code class="docutils literal notranslate"><span class="pre">1.0</span></code> and <code class="docutils literal notranslate"><span class="pre">1.015</span></code> with
+<code class="docutils literal notranslate"><span class="pre">--abs-tol</span> <span class="pre">0.01</span> <span class="pre">--rel-tol</span> <span class="pre">0.01</span></code> match by default but not with
+<code class="docutils literal notranslate"><span class="pre">--symmetric-tolerance</span></code>.</p>
 </section>
 <section id="normalisation">
 <h2>Normalisation<a class="headerlink" href="#normalisation" title="Link to this heading">¶</a></h2>
@@ -623,7 +631,7 @@ example <code class="docutils literal notranslate"><span class="pre">account</sp
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=6efca38a"></script>
+</div><script src="_static/documentation_options.js?v=1f29e9d3"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

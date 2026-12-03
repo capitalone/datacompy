@@ -141,6 +141,15 @@ numeric column, or repeated ``COLUMN=VALUE`` pairs for per column tolerances:
 The two forms cannot be mixed on the same flag, because the library takes either
 a single tolerance or a per column mapping.
 
+By default a value matches when ``|left - right| <= abs_tol + rel_tol * |right|``,
+the same rule as ``numpy.isclose``, so swapping ``--left`` and ``--right`` can
+change the result. ``--symmetric-tolerance`` uses the ``math.isclose`` rule,
+``|left - right| <= max(rel_tol * max(|left|, |right|), abs_tol)``, instead.
+It takes the larger of the two tolerances rather than adding them, so with both
+set it can be stricter than the default. For example, ``1.0`` and ``1.015`` with
+``--abs-tol 0.01 --rel-tol 0.01`` match by default but not with
+``--symmetric-tolerance``.
+
 Normalisation
 -------------
 
