@@ -1041,7 +1041,7 @@ def test_strings_with_joins_with_ignore_case():
     assert compare.intersect_rows_match()
 
 
-@pytest.mark.parametrize("dtype", ["object", "string"])
+@pytest.mark.parametrize("dtype", ["object", "string", "string[pyarrow]"])
 @pytest.mark.parametrize("keys", [["a ", " b"], ["a ", "a "]])
 def test_ignore_spaces_does_not_modify_input_join_columns(dtype, keys):
     df1 = pd.DataFrame({"a": keys, "b": [1, 2]}).astype({"a": dtype})
@@ -1052,6 +1052,8 @@ def test_ignore_spaces_does_not_modify_input_join_columns(dtype, keys):
     df2_before = df2.copy()
     compare = datacompy.PandasCompare(df1, df2, "a", ignore_spaces=True)
     assert compare.matches()
+    assert compare.df1 is df1
+    assert compare.df2 is df2
     pd.testing.assert_frame_equal(df1, df1_before)
     pd.testing.assert_frame_equal(df2, df2_before)
 

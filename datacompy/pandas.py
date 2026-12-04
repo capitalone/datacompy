@@ -346,6 +346,14 @@ class PandasCompare(BaseCompare):
 
         If ``on_index`` is True, this will join on index values, otherwise it
         will join on the ``join_columns``.
+
+        Notes
+        -----
+        The caller's frames are not modified. The normalized join keys and the
+        temporary duplicate/order columns go on shallow copies. ``deep=False`` is
+        enough because only whole columns are assigned to the copies; an in-place
+        write to a shared array would leak back on pandas 2.x, where copy-on-write
+        is not the default.
         """
         params: Dict[str, Any]
         index_column: str
