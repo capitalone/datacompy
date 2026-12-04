@@ -306,7 +306,10 @@ class BaseCompare(ABC):
     # ------------------------------------------------------------------
 
     def _sample_mismatches_for_report(self, sample_count: int) -> List[Any]:
-        """Return a sample of mismatched rows for each column that has mismatches."""
+        """Return a sample of mismatched rows for each column that has mismatches.
+
+        Backends can override this to compute all samples in one pass.
+        """
         sample_list: List[Any] = []
         for col in self.column_stats:
             if col["unequal_cnt"] > 0:
