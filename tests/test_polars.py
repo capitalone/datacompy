@@ -3219,3 +3219,53 @@ def test_numeric_comparator_subclass_without_symmetric():
         comparators=[OldSignatureComparator()],
     )
     assert df.select(expr).to_series().to_list() == [True, False]
+
+
+def test_arrow_table_inputs_match_polars_inputs():
+    pa = pytest.importorskip("pyarrow")
+    df1 = pl.DataFrame({"id": [1, 2, 3], "score": [0.10, 0.20, 0.30]})
+    df2 = pl.DataFrame({"id": [1, 2, 4], "score": [0.10, 0.25, 0.40]})
+    from_polars = PolarsCompare(df1, df2, "id", abs_tol=0.01)
+    from_arrow = PolarsCompare(df1.to_arrow(), df2.to_arrow(), "id", abs_tol=0.01)
+    assert isinstance(from_arrow.df1, pl.DataFrame)
+    assert isinstance(from_arrow.df2, pl.DataFrame)
+    assert isinstance(df1.to_arrow(), pa.Table)
+    assert from_arrow.matches() == from_polars.matches()
+    assert from_arrow.count_matching_rows() == from_polars.count_matching_rows()
+    assert_frame_equal(from_arrow.df1_unq_rows, from_polars.df1_unq_rows)
+    assert_frame_equal(from_arrow.df2_unq_rows, from_polars.df2_unq_rows)
+    assert_frame_equal(from_arrow.intersect_rows, from_polars.intersect_rows)
+
+
+def test_mixed_polars_and_arrow_inputs():
+    pytest.importorskip("pyarrow")
+    df1 = pl.DataFrame({"id": [1, 2], "decision": ["approve", "decline"]})
+    df2 = pl.DataFrame({"id": [1, 2], "decision": ["approve", "decline"]})
+    assert PolarsCompare(df1, df2.to_arrow(), "id").matches()
+    assert PolarsCompare(df1.to_arrow(), df2, "id").matches()
+
+
+def test_arrow_record_batch_and_reader_inputs():
+    pa = pytest.importorskip("pyarrow")
+    table = pa.table({"ID": [1, 2], "Value": ["a", "b"]})
+    batch = table.to_batches()[0]
+    reader = pa.RecordBatchReader.from_batches(table.schema, table.to_batches())
+    compare = PolarsCompare(batch, reader, "id")
+    assert compare.matches()
+    # column names are still lower-cased after conversion
+    assert compare.df1.columns == ["id", "value"]
+    assert compare.df2.columns == ["id", "value"]
+
+
+def test_duckdb_arrow_result_input():
+    duckdb = pytest.importorskip("duckdb")
+    pytest.importorskip("pyarrow")
+    con = duckdb.connect()
+    left = con.sql("select * from (values (1, 0.5), (2, 0.7)) t(id, score)").arrow()
+    right = pl.DataFrame({"id": [1, 2], "score": [0.5, 0.7]})
+    assert PolarsCompare(left, right, "id").matches()
+
+
+def test_non_dataframe_input_still_raises():
+    with raises(TypeError, match="df1 must be a Polars DataFrame or a PyArrow Table"):
+        PolarsCompare({"id": [1]}, pl.DataFrame({"id": [1]}), "id")

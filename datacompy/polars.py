@@ -23,8 +23,9 @@ two dataframes.
 
 import inspect
 import logging
+import sys
 from copy import deepcopy
-from typing import Any, Dict, List, cast
+from typing import TYPE_CHECKING, Any, Dict, List, cast
 
 import polars as pl
 from ordered_set import OrderedSet
@@ -44,6 +45,9 @@ from datacompy.comparator import (
 )
 from datacompy.comparator.base import BaseComparator
 from datacompy.comparator.string import polars_normalize_string_column
+
+if TYPE_CHECKING:
+    import pyarrow as pa
 
 LOG = logging.getLogger(__name__)
 
@@ -77,10 +81,12 @@ class PolarsCompare(BaseCompare):
 
     Parameters
     ----------
-    df1 : Polars ``DataFrame``
-        First dataframe to check
-    df2 : Polars ``DataFrame``
-        Second dataframe to check
+    df1 : Polars ``DataFrame`` or PyArrow ``Table``
+        First dataframe to check. A PyArrow ``Table``, ``RecordBatch`` or
+        ``RecordBatchReader`` (for example a DuckDB result from ``.arrow()``)
+        is converted with ``pl.from_arrow()``.
+    df2 : Polars ``DataFrame`` or PyArrow ``Table``
+        Second dataframe to check. Accepts the same types as ``df1``.
     join_columns : list or str
         Column(s) to join dataframes on.  If a string is passed in, that one
         column will be used.
@@ -117,8 +123,8 @@ class PolarsCompare(BaseCompare):
 
     def __init__(
         self,
-        df1: pl.DataFrame,
-        df2: pl.DataFrame,
+        df1: "pl.DataFrame | pa.Table | pa.RecordBatch | pa.RecordBatchReader",
+        df2: "pl.DataFrame | pa.Table | pa.RecordBatch | pa.RecordBatchReader",
         join_columns: List[str] | str,
         abs_tol: float | Dict[str, float] = 0,
         rel_tol: float | Dict[str, float] = 0,
@@ -186,9 +192,9 @@ class PolarsCompare(BaseCompare):
         return self._df1
 
     @df1.setter
-    def df1(self, df1: pl.DataFrame) -> None:
+    def df1(self, df1: Any) -> None:
         """Check that it is a dataframe and has the join columns."""
-        self._df1 = df1
+        self._df1 = cast(pl.DataFrame, _arrow_to_polars(df1))
         self._validate_dataframe(
             "df1", cast_column_names_lower=self.cast_column_names_lower
         )
@@ -199,9 +205,9 @@ class PolarsCompare(BaseCompare):
         return self._df2
 
     @df2.setter
-    def df2(self, df2: pl.DataFrame) -> None:
+    def df2(self, df2: Any) -> None:
         """Check that it is a dataframe and has the join columns."""
-        self._df2 = df2
+        self._df2 = cast(pl.DataFrame, _arrow_to_polars(df2))
         self._validate_dataframe(
             "df2", cast_column_names_lower=self.cast_column_names_lower
         )
@@ -266,7 +272,7 @@ class PolarsCompare(BaseCompare):
         """
         dataframe = getattr(self, index)
         if not isinstance(dataframe, pl.DataFrame):
-            raise TypeError(f"{index} must be a Polars DataFrame")
+            raise TypeError(f"{index} must be a Polars DataFrame or a PyArrow Table")
 
         if cast_column_names_lower:
             # Assigning duplicate names raises pl.exceptions.DuplicateError.
@@ -782,6 +788,37 @@ class PolarsCompare(BaseCompare):
             .filter(pl.col("__all") != True)  # noqa: E712
             .select(self.join_columns + return_list)
         )
+
+
+def _arrow_to_polars(dataframe: Any) -> Any:
+    """Convert PyArrow tabular input to a Polars ``DataFrame``.
+
+    Accepts a ``pyarrow.Table``, ``pyarrow.RecordBatch`` or
+    ``pyarrow.RecordBatchReader`` (DuckDB's ``.arrow()`` returns a reader in
+    recent versions). Anything else is returned unchanged so the usual type
+    check reports it. PyArrow is never imported here: Arrow input means the
+    caller has already imported it, so other callers pay nothing.
+
+    Parameters
+    ----------
+    dataframe : Any
+        The input passed as ``df1`` or ``df2``.
+
+    Returns
+    -------
+    Any
+        A Polars ``DataFrame`` for Arrow input, otherwise ``dataframe``.
+    """
+    if isinstance(dataframe, pl.DataFrame):
+        return dataframe
+    pa = sys.modules.get("pyarrow")
+    if pa is None:
+        return dataframe
+    if isinstance(dataframe, pa.RecordBatchReader):
+        dataframe = dataframe.read_all()
+    if isinstance(dataframe, (pa.Table, pa.RecordBatch)):
+        return pl.from_arrow(dataframe)
+    return dataframe
 
 
 def columns_equal(
