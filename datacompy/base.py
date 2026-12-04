@@ -306,7 +306,7 @@ class BaseCompare(ABC):
     # ------------------------------------------------------------------
 
     def _sample_mismatches_for_report(self, sample_count: int) -> List[Any]:
-        """Sample mismatches from the intersection of the two dataframes."""
+        """Return a sample of mismatched rows for each column that has mismatches."""
         sample_list: List[Any] = []
         for col in self.column_stats:
             if col["unequal_cnt"] > 0:
