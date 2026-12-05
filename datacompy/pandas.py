@@ -24,6 +24,7 @@ two dataframes.
 import logging
 from typing import Any, Dict, List, cast
 
+import numpy as np
 import pandas as pd
 from ordered_set import OrderedSet
 
@@ -170,6 +171,7 @@ class PandasCompare(BaseCompare):
         self.df1_unq_rows: pd.DataFrame
         self.df2_unq_rows: pd.DataFrame
         self.intersect_rows: pd.DataFrame
+        self._matching_rows_count = 0
         self.column_stats: List[ColumnStat] = []
         self._compare(ignore_spaces=ignore_spaces, ignore_case=ignore_case)
 
@@ -442,7 +444,7 @@ class PandasCompare(BaseCompare):
 
         for column in self.intersect_columns():
             if column in self.join_columns:
-                col_match = column + "_match"
+                col_match = f"{column}_match"
                 match_cnt = len(self.intersect_rows)
                 if not self.only_join_columns():
                     row_cnt = len(self.intersect_rows)
@@ -456,9 +458,9 @@ class PandasCompare(BaseCompare):
                 null_diff = 0
             else:
                 row_cnt = len(self.intersect_rows)
-                col_1 = column + "_" + self.df1_name
-                col_2 = column + "_" + self.df2_name
-                col_match = column + "_match"
+                col_1 = f"{column}_{self.df1_name}"
+                col_2 = f"{column}_{self.df2_name}"
+                col_match = f"{column}_match"
                 match_series = columns_equal(
                     col_1=self.intersect_rows[col_1],
                     col_2=self.intersect_rows[col_2],
@@ -511,9 +513,11 @@ class PandasCompare(BaseCompare):
             )
 
         if match_columns:
-            self.intersect_rows = pd.concat(
-                [self.intersect_rows, pd.DataFrame(match_columns)], axis=1
-            )
+            match_df = pd.DataFrame(match_columns)
+            self._matching_rows_count = int(match_df.all(axis=1).sum())
+            self.intersect_rows = pd.concat([self.intersect_rows, match_df], axis=1)
+        else:
+            self._matching_rows_count = len(self.intersect_rows)
 
     def all_columns_match(self) -> bool:
         """Whether the columns all match in the dataframes."""
@@ -538,11 +542,7 @@ class PandasCompare(BaseCompare):
         int
             Number of matching rows
         """
-        match_columns = []
-        for column in self.intersect_columns():
-            if column not in self.join_columns:
-                match_columns.append(column + "_match")
-        return self.intersect_rows[match_columns].all(axis=1).sum()
+        return self._matching_rows_count
 
     def intersect_rows_match(self) -> bool:
         """Check whether the intersect rows all match."""
@@ -616,47 +616,43 @@ class PandasCompare(BaseCompare):
             When the column being requested is not an intersecting column between dataframes.
         """
         if not self.only_join_columns() and column not in self.join_columns:
-            row_cnt = self.intersect_rows.shape[0]
             try:
-                col_match = self.intersect_rows[column + "_match"]
+                col_match = self.intersect_rows[f"{column}_match"]
             except KeyError:
                 LOG.error(
                     f"Column: {column} is not an intersecting column. No mismatches can be generated."
                 )
                 return None
-            match_cnt = col_match.sum()
-            sample_count = min(sample_count, row_cnt - match_cnt)
-            sample = self.intersect_rows[~col_match].sample(sample_count)
-            return_cols = [
-                *self.join_columns,
-                column + "_" + self.df1_name,
-                column + "_" + self.df2_name,
-            ]
-            to_return = sample[return_cols]
-            if for_display:
-                to_return.columns = pd.Index(
-                    [
-                        *self.join_columns,
-                        column + " (" + self.df1_name + ")",
-                        column + " (" + self.df2_name + ")",
-                    ]
-                )
-            return to_return
-        else:
-            row_cnt = (
-                len(self.intersect_rows)
-                + len(self.df1_unq_rows)
-                + len(self.df2_unq_rows)
+
+            # Index-first sample: avoid materializing all mismatch rows on a wide frame.
+            mismatch_idx = np.flatnonzero(~col_match.to_numpy(dtype=bool, copy=False))
+            sample_count = min(sample_count, mismatch_idx.size)
+            chosen = np.random.default_rng().choice(
+                mismatch_idx, size=sample_count, replace=False
             )
-            match_cnt = len(self.intersect_rows)
-            sample_count = min(sample_count, row_cnt - match_cnt)
-            sample = pd.concat(
-                [self.df1_unq_rows[[column]], self.df2_unq_rows[[column]]]
-            ).sample(sample_count)
-            to_return = sample
+            mismatch_cols = [
+                *self.join_columns,
+                f"{column}_{self.df1_name}",
+                f"{column}_{self.df2_name}",
+            ]
+            mismatch_cols_pos = [
+                self.intersect_rows.columns.get_loc(col) for col in mismatch_cols
+            ]
+            mismatch_df = self.intersect_rows.iloc[chosen, mismatch_cols_pos]
             if for_display:
-                to_return.columns = pd.Index([column])
-            return to_return
+                mismatch_df = mismatch_df.rename(
+                    columns={
+                        f"{column}_{self.df1_name}": f"{column} ({self.df1_name})",
+                        f"{column}_{self.df2_name}": f"{column} ({self.df2_name})",
+                    }
+                )
+            return mismatch_df
+
+        mismatch_df = pd.concat(
+            [self.df1_unq_rows[[column]], self.df2_unq_rows[[column]]]
+        )
+        sample_count = min(sample_count, mismatch_df.shape[0])
+        return mismatch_df.sample(sample_count)
 
     def all_mismatch(self, ignore_matching_cols: bool = False) -> pd.DataFrame:
         """Get all rows with any columns that have a mismatch.
