@@ -198,6 +198,10 @@ class SparkSQLCompare(BaseCompare):
         self.df1_unq_rows: pyspark.sql.DataFrame
         self.df2_unq_rows: pyspark.sql.DataFrame
         self.intersect_rows: pyspark.sql.DataFrame
+        self._matching_rows_count = 0
+        self._intersect_rows_count = 0
+        self._df1_unq_rows_count = 0
+        self._df2_unq_rows_count = 0
         self.column_stats: List[ColumnStat] = []
         self._compare(ignore_spaces=ignore_spaces, ignore_case=ignore_case)
 
@@ -351,9 +355,19 @@ class SparkSQLCompare(BaseCompare):
         if len(set(dataframe.columns)) < len(dataframe.columns):
             raise ValueError(f"{index} must have unique column names")
 
+        # groupBy treats null join keys as one group, matching drop_duplicates;
+        # countDistinct would ignore nulls and mis-flag a single null key.
+        # Alias via temp_column_name so a join column named "count" (or any
+        # fixed alias) cannot collide with the aggregate.
+        F = get_spark_functions(dataframe)
+        dupe_count_col = temp_column_name(dataframe)
         if (
-            dataframe.drop_duplicates(subset=self.join_columns).count()
-            < dataframe.count()
+            dataframe.groupBy(*self.join_columns)
+            .agg(F.count(F.lit(1)).alias(dupe_count_col))
+            .where(F.col(dupe_count_col) > 1)
+            .limit(1)
+            .count()
+            > 0
         ):
             self._any_dupes = True
 
@@ -439,17 +453,23 @@ class SparkSQLCompare(BaseCompare):
             df2 = df2.drop("__index")
 
         if ignore_spaces:
-            for column in self.join_columns:
-                if (
-                    next(dtype for name, dtype in df1.dtypes if name == column)
-                    == "string"
-                ):
-                    df1 = df1.withColumn(column, F.trim(F.col(column)))
-                if (
-                    next(dtype for name, dtype in df2.dtypes if name == column)
-                    == "string"
-                ):
-                    df2 = df2.withColumn(column, F.trim(F.col(column)))
+            df1_dtypes = dict(df1.dtypes)
+            df2_dtypes = dict(df2.dtypes)
+            df1_trims = {
+                column: F.trim(F.col(column))
+                for column in self.join_columns
+                if df1_dtypes.get(column) == "string"
+            }
+            df2_trims = {
+                column: F.trim(F.col(column))
+                for column in self.join_columns
+                if df2_dtypes.get(column) == "string"
+            }
+            # Guard empty maps: Spark Connect asserts on withColumns({}).
+            if df1_trims:
+                df1 = df1.withColumns(df1_trims)
+            if df2_trims:
+                df2 = df2.withColumns(df2_trims)
 
         df1_non_join_columns = OrderedSet(df1.columns) - OrderedSet(temp_join_columns)
         df2_non_join_columns = OrderedSet(df2.columns) - OrderedSet(temp_join_columns)
@@ -531,6 +551,14 @@ class SparkSQLCompare(BaseCompare):
         df1_cols = get_merged_columns(df1, outer_join, self.df1_name)
         df2_cols = get_merged_columns(df2, outer_join, self.df2_name)
 
+        merge_counts = {
+            row["_merge"]: int(row["count"])
+            for row in outer_join.groupBy("_merge").count().collect()
+        }
+        self._df1_unq_rows_count = merge_counts.get("left_only", 0)
+        self._df2_unq_rows_count = merge_counts.get("right_only", 0)
+        self._intersect_rows_count = merge_counts.get("both", 0)
+
         LOG.debug("Selecting df1 unique rows")
         self.df1_unq_rows = outer_join[outer_join["_merge"] == "left_only"][df1_cols]
         # Drop the internal merge indicator and restore original (un-suffixed) column names
@@ -545,13 +573,14 @@ class SparkSQLCompare(BaseCompare):
             {f"{c}_{self.df2_name}": c for c in self.df2.columns}
         )
 
-        LOG.info(f"Number of rows in df1 and not in df2: {self.df1_unq_rows.count()}")
-        LOG.info(f"Number of rows in df2 and not in df1: {self.df2_unq_rows.count()}")
+        LOG.info(f"Number of rows in df1 and not in df2: {self._df1_unq_rows_count}")
+        LOG.info(f"Number of rows in df2 and not in df1: {self._df2_unq_rows_count}")
 
         LOG.debug("Selecting intersecting rows")
         self.intersect_rows = outer_join[outer_join["_merge"] == "both"]
         LOG.info(
-            f"Number of rows in df1 and df2 (not necessarily equal): {self.intersect_rows.count()}"
+            "Number of rows in df1 and df2 (not necessarily equal): "
+            f"{self._intersect_rows_count}"
         )
         # cache only if enabled
         if self.cache_intermediates:
@@ -600,16 +629,18 @@ class SparkSQLCompare(BaseCompare):
             self.intersect_rows = self.intersect_rows.withColumns(exprs)
 
         # Every per-column statistic (match count, max diff, null diff) plus the
-        # row count is gathered in a single aggregation, so the comparison runs
-        # one Spark job here no matter how many columns are compared. Computing
-        # them column by column used to cost 2 jobs per column on top of this.
-        # Results are read back by position, so no alias can collide with a
-        # user column name.
+        # row count and all-columns matching-row count is gathered in a single
+        # aggregation, so the comparison runs one Spark job here no matter how
+        # many columns are compared. Computing them column by column used to
+        # cost 2 jobs per column on top of this. Results are read back by
+        # position, so no alias can collide with a user column name.
         agg_exprs = [F.count(F.lit(1))]
         stat_positions: Dict[str, Tuple[int, int | None, int]] = {}
+        match_columns: List[str] = []
         for column in self.intersect_columns():
             if column in self.join_columns:
                 continue
+            match_columns.append(f"{column}_match")
             col_1 = f"{column}_{self.df1_name}"
             col_2 = f"{column}_{self.df2_name}"
             match_pos = len(agg_exprs)
@@ -625,9 +656,24 @@ class SparkSQLCompare(BaseCompare):
             agg_exprs.append(_null_diff_agg(self.intersect_rows, col_1, col_2))
             stat_positions[column] = (match_pos, max_diff_pos, null_diff_pos)
 
+        matching_rows_pos: int | None = None
+        if match_columns:
+            all_match = reduce(
+                and_,
+                (F.col(col) == True for col in match_columns),  # noqa: E712
+            )
+            matching_rows_pos = len(agg_exprs)
+            agg_exprs.append(F.sum(F.when(all_match, 1).otherwise(0)))
+
         # A global aggregation always returns exactly one row.
         stats = self.intersect_rows.agg(*agg_exprs).collect()[0]
         all_rows_count = stats[0]
+        self._intersect_rows_count = int(all_rows_count)
+        self._matching_rows_count = (
+            int(stats[matching_rows_pos] or 0)
+            if matching_rows_pos is not None
+            else self._intersect_rows_count
+        )
 
         # metric calculation
         for column in self.intersect_columns():
@@ -639,8 +685,8 @@ class SparkSQLCompare(BaseCompare):
                 else:
                     row_cnt = (
                         all_rows_count
-                        + self.df1_unq_rows.count()
-                        + self.df2_unq_rows.count()
+                        + self._df1_unq_rows_count
+                        + self._df2_unq_rows_count
                     )
                 match_cnt = all_rows_count
                 max_diff = 0
@@ -706,7 +752,7 @@ class SparkSQLCompare(BaseCompare):
             True if all rows in df1 are in df2 and vice versa (based on
             existence for join option)
         """
-        return self.df1_unq_rows.count() == self.df2_unq_rows.count() == 0
+        return self._df1_unq_rows_count == self._df2_unq_rows_count == 0
 
     def count_matching_rows(self) -> int:
         """Count the number of rows match (on overlapping fields).
@@ -716,26 +762,13 @@ class SparkSQLCompare(BaseCompare):
         int
             Number of matching rows
         """
-        conditions = []
-        match_columns = []
-        for column in self.intersect_columns():
-            if column not in self.join_columns:
-                match_columns.append(column + "_match")
-                conditions.append(f"`{column}_match` == True")
-        if len(conditions) > 0:
-            match_columns_count = self.intersect_rows.filter(
-                " and ".join(conditions)
-            ).count()
-        else:
-            match_columns_count = self.intersect_rows.count()
-        return match_columns_count
+        return self._matching_rows_count
 
     def intersect_rows_match(self) -> bool:
         """Check whether the intersect rows all match."""
-        if self.intersect_rows.count() == 0:
+        if self._intersect_rows_count == 0:
             return False
-        actual_length = self.intersect_rows.count()
-        return self.count_matching_rows() == actual_length
+        return self.count_matching_rows() == self._intersect_rows_count
 
     def matches(self, ignore_extra_columns: bool = False) -> bool:
         """Return True or False if the dataframes match.
@@ -765,7 +798,7 @@ class SparkSQLCompare(BaseCompare):
         """
         return (
             self.df2_unq_columns() == set()
-            and self.df2_unq_rows.count() == 0
+            and self._df2_unq_rows_count == 0
             and self.intersect_rows_match()
         )
 
@@ -796,52 +829,26 @@ class SparkSQLCompare(BaseCompare):
         """
         F = get_spark_functions(self.intersect_rows)
         if not self.only_join_columns() and column not in self.join_columns:
-            row_cnt = self.intersect_rows.count()
-            col_match = self.intersect_rows.select(f"{column}_match")
-            match_cnt = col_match.where(
-                F.col(f"{column}_match") == True  # noqa: E712
-            ).count()
-            sample_count = min(sample_count, row_cnt - match_cnt)
-            sample = (
-                self.intersect_rows.where(F.col(f"{column}_match") == False)  # noqa: E712
-                .drop(f"{column}_match")
-                .limit(sample_count)
-            )
-
-            sample = sample.withColumnsRenamed(
-                {f"{c}_{self.df1_name}": c for c in self.join_columns}
-            )
-
-            return_cols = [
-                *self.join_columns,
+            mismatch_cols = [
+                *[F.col(f"{c}_{self.df1_name}").alias(c) for c in self.join_columns],
                 f"{column}_{self.df1_name}",
                 f"{column}_{self.df2_name}",
             ]
-            to_return = sample.select(return_cols)
+            mismatch_df = self.intersect_rows.where(
+                F.col(f"{column}_match") == False  # noqa: E712
+            ).select(mismatch_cols)
 
             if for_display:
-                return to_return.toDF(
-                    *[
-                        *self.join_columns,
-                        f"{column} ({self.df1_name})",
-                        f"{column} ({self.df2_name})",
-                    ]
+                mismatch_df = mismatch_df.withColumnsRenamed(
+                    {
+                        f"{column}_{self.df1_name}": f"{column} ({self.df1_name})",
+                        f"{column}_{self.df2_name}": f"{column} ({self.df2_name})",
+                    }
                 )
-            return to_return
         else:
-            row_cnt = (
-                self.intersect_rows.count()
-                + self.df1_unq_rows.count()
-                + self.df2_unq_rows.count()
-            )
-            match_cnt = self.intersect_rows.count()
-            sample_count = min(sample_count, row_cnt - match_cnt)
-            sample = (
-                self.df1_unq_rows[[column]]
-                .union(self.df2_unq_rows[[column]])
-                .limit(sample_count)
-            )
-            return sample.toDF(column)
+            mismatch_df = self.df1_unq_rows[[column]].union(self.df2_unq_rows[[column]])
+
+        return mismatch_df.limit(sample_count)
 
     def all_mismatch(
         self, ignore_matching_cols: bool = False
@@ -927,6 +934,14 @@ class SparkSQLCompare(BaseCompare):
         return (df.count(), len(df.columns))
 
     def _row_count(self, df: Any, _cache: Dict[int, int] | None = None) -> int:
+        # Prefer counts captured during merge/compare when the caller passes the
+        # known result frames (report generation does this).
+        if df is self.df1_unq_rows:
+            return self._df1_unq_rows_count
+        if df is self.df2_unq_rows:
+            return self._df2_unq_rows_count
+        if df is self.intersect_rows:
+            return self._intersect_rows_count
         if _cache is not None:
             key = id(df)
             if key not in _cache:

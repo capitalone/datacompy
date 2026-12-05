@@ -910,6 +910,16 @@ def test_simple_dupes_one_field(spark_session):
     compare.report()
 
 
+def test_dupes_join_column_named_count(spark_session):
+    """Join key named ``count`` must not collide with the dupe-check aggregate."""
+    df1 = spark_session.createDataFrame([{"count": 1, "b": 2}, {"count": 1, "b": 2}])
+    df2 = spark_session.createDataFrame([{"count": 1, "b": 2}, {"count": 1, "b": 2}])
+    compare = SparkSQLCompare(spark_session, df1, df2, join_columns=["count"])
+    assert compare._any_dupes
+    assert compare.matches()
+    compare.report()
+
+
 def test_simple_dupes_two_fields(spark_session):
     df1 = spark_session.createDataFrame([{"a": 1, "b": 2}, {"a": 1, "b": 2, "c": 2}])
     df2 = spark_session.createDataFrame([{"a": 1, "b": 2}, {"a": 1, "b": 2, "c": 2}])
