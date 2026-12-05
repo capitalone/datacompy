@@ -357,11 +357,14 @@ class SparkSQLCompare(BaseCompare):
 
         # groupBy treats null join keys as one group, matching drop_duplicates;
         # countDistinct would ignore nulls and mis-flag a single null key.
+        # Alias via temp_column_name so a join column named "count" (or any
+        # fixed alias) cannot collide with the aggregate.
         F = get_spark_functions(dataframe)
+        dupe_count_col = temp_column_name(dataframe)
         if (
             dataframe.groupBy(*self.join_columns)
-            .count()
-            .where(F.col("count") > 1)
+            .agg(F.count(F.lit(1)).alias(dupe_count_col))
+            .where(F.col(dupe_count_col) > 1)
             .limit(1)
             .count()
             > 0
