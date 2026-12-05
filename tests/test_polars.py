@@ -3219,3 +3219,22 @@ def test_numeric_comparator_subclass_without_symmetric():
         comparators=[OldSignatureComparator()],
     )
     assert df.select(expr).to_series().to_list() == [True, False]
+
+
+def test_sample_mismatches_for_report_matches_sample_mismatch():
+    df1 = pl.DataFrame(
+        {"id": [1, 2, 3, 4], "a": [1.0, 2.0, 3.0, 4.0], "b": ["w", "x", "y", "z"]}
+    )
+    df2 = pl.DataFrame(
+        {"id": [1, 2, 3, 4], "a": [1.0, 9.0, 3.0, 9.0], "b": ["w", "x", "q", "z"]}
+    )
+    compare = PolarsCompare(
+        df1, df2, join_columns="id", df1_name="left", df2_name="right"
+    )
+    batched = compare._sample_mismatches_for_report(sample_count=10)
+    expected = [
+        compare.sample_mismatch(col, sample_count=10, for_display=True)
+        for col in ["a", "b"]
+    ]
+    for got, want in zip(batched, expected, strict=True):
+        assert_frame_equal(got.sort("id"), want.sort("id"))
