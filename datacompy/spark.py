@@ -1055,9 +1055,10 @@ def columns_equal(
             )
             return compare
 
+    # No comparator claimed the pair. Fallback to two nulls compare equal,
+    # everything else is a mismatch.
     F = get_spark_functions(dataframe)
-    compare = F.lit(False)
-    return compare
+    return F.col(col_1).isNull() & F.col(col_2).isNull()
 
 
 def get_merged_columns(
