@@ -69,9 +69,8 @@ def test_snowflake_boolean_comparator_mismatch(snowflake_session):
     ]
 
 
-def test_snowflake_boolean_comparator_null_handling(
-    snowflake_session, requires_live_snowflake_session
-):
+@pytest.mark.usefixtures("requires_live_snowflake_session")
+def test_snowflake_boolean_comparator_null_handling(snowflake_session):
     """Two nulls are equal; a null against a value is not.
 
     Local testing mode returns ``True`` for every ``eqNullSafe`` row, so this
@@ -182,9 +181,8 @@ def test_snowflake_boolean_comparator_numeric_null_handling(snowflake_session):
     ]
 
 
-def test_snowflake_boolean_comparator_decimal_preserves_precision(
-    snowflake_session, requires_live_snowflake_session
-):
+@pytest.mark.usefixtures("requires_live_snowflake_session")
+def test_snowflake_boolean_comparator_decimal_preserves_precision(snowflake_session):
     """A decimal just past double precision must not be rounded into a match.
 
     Local testing mode truncates ``1.000000000000000001`` to ``1`` when the
