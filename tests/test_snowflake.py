@@ -2671,9 +2671,8 @@ def _count_queries(snowflake_session, func):
     return len(history.queries)
 
 
-def test_intersect_compare_query_count_does_not_grow_with_columns(
-    snowflake_session, requires_live_snowflake_session
-):
+@pytest.mark.usefixtures("requires_live_snowflake_session")
+def test_intersect_compare_query_count_does_not_grow_with_columns(snowflake_session):
     """Column statistics are gathered in one aggregation, not per column."""
     small1, small2 = _wide_frames(snowflake_session, 2)
     wide1, wide2 = _wide_frames(snowflake_session, 30)
