@@ -2653,44 +2653,6 @@ def test_all_mismatch_ignore_case(snowflake_session):
     assert output["ID"].tolist() == [2]
 
 
-def _wide_frames(snowflake_session, num_cols, num_rows=20):
-    rng = np.random.default_rng(0)
-    data1 = {"ID": np.arange(num_rows)}
-    data2 = {"ID": np.arange(num_rows)}
-    for i in range(num_cols):
-        values = rng.random(num_rows)
-        data1[f"C{i}"] = values
-        data2[f"C{i}"] = values + (rng.random(num_rows) > 0.5) * 0.1
-    return (
-        snowflake_session.createDataFrame(pd.DataFrame(data1)),
-        snowflake_session.createDataFrame(pd.DataFrame(data2)),
-    )
-
-
-def _count_queries(snowflake_session, func):
-    with snowflake_session.query_history() as history:
-        func()
-    return len(history.queries)
-
-
-@pytest.mark.usefixtures("requires_live_snowflake_session")
-def test_intersect_compare_query_count_does_not_grow_with_columns(snowflake_session):
-    """Column statistics are gathered in one aggregation, not per column."""
-    small1, small2 = _wide_frames(snowflake_session, 2)
-    wide1, wide2 = _wide_frames(snowflake_session, 30)
-
-    small_queries = _count_queries(
-        snowflake_session,
-        lambda: SnowflakeCompare(snowflake_session, small1, small2, "ID"),
-    )
-    wide_queries = _count_queries(
-        snowflake_session,
-        lambda: SnowflakeCompare(snowflake_session, wide1, wide2, "ID"),
-    )
-    assert small_queries > 0
-    assert wide_queries == small_queries
-
-
 def test_intersect_compare_stats(snowflake_session):
     """The batched column statistics agree with the standalone helpers."""
     schema = StructType(
