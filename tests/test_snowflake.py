@@ -39,12 +39,15 @@ from datacompy.comparator.utility import get_snowflake_column_dtypes
 from datacompy.snowflake import (
     SnowflakeCompare,
     _generate_id_within_group,
+    _max_diff_agg,
     calculate_max_diff,
+    calculate_null_diff,
     columns_equal,
     temp_column_name,
 )
 from pandas.testing import assert_frame_equal, assert_series_equal
 from pytest import raises
+from snowflake.snowpark import DataFrame
 from snowflake.snowpark.exceptions import SnowparkSQLException
 from snowflake.snowpark.functions import col, length, lit, when
 from snowflake.snowpark.types import (
@@ -52,6 +55,7 @@ from snowflake.snowpark.types import (
     BooleanType,
     DateType,
     DecimalType,
+    DoubleType,
     IntegerType,
     StringType,
     StructField,
@@ -813,6 +817,30 @@ def test_simple_dupes_one_field(snowflake_session):
     assert compare.matches()
     # Just render the report to make sure it renders.
     compare.report()
+
+
+def test_dupes_join_column_named_count(snowflake_session):
+    """Join key named ``COUNT`` must not collide with the dupe-check aggregate."""
+    df1 = snowflake_session.createDataFrame(
+        [{"COUNT": 1, "B": 2}, {"COUNT": 1, "B": 2}]
+    )
+    df2 = snowflake_session.createDataFrame(
+        [{"COUNT": 1, "B": 2}, {"COUNT": 1, "B": 2}]
+    )
+    compare = SnowflakeCompare(snowflake_session, df1, df2, join_columns=["COUNT"])
+    assert compare._any_dupes
+    assert compare.matches()
+    compare.report()
+
+
+def test_no_dupes_with_single_null_join_key(snowflake_session):
+    """A single null join key is not a duplicate; GROUP BY keeps it as one group."""
+    df1 = snowflake_session.createDataFrame(
+        pd.DataFrame({"A": [1.0, 2.0, np.nan], "B": [1, 2, 3]})
+    )
+    compare = SnowflakeCompare(snowflake_session, df1, df1, join_columns=["A"])
+    assert not compare._any_dupes
+    assert compare.matches()
 
 
 def test_simple_dupes_two_fields(snowflake_session):
@@ -2621,3 +2649,274 @@ def test_all_mismatch_ignore_case(snowflake_session):
     output = compare.all_mismatch().toPandas()
 
     assert output["ID"].tolist() == [2]
+
+
+def _wide_frames(snowflake_session, num_cols, num_rows=20):
+    rng = np.random.default_rng(0)
+    data1 = {"ID": np.arange(num_rows)}
+    data2 = {"ID": np.arange(num_rows)}
+    for i in range(num_cols):
+        values = rng.random(num_rows)
+        data1[f"C{i}"] = values
+        data2[f"C{i}"] = values + (rng.random(num_rows) > 0.5) * 0.1
+    return (
+        snowflake_session.createDataFrame(pd.DataFrame(data1)),
+        snowflake_session.createDataFrame(pd.DataFrame(data2)),
+    )
+
+
+def _count_queries(snowflake_session, func):
+    with snowflake_session.query_history() as history:
+        func()
+    return len(history.queries)
+
+
+def test_intersect_compare_query_count_does_not_grow_with_columns(
+    snowflake_session, requires_live_snowflake_session
+):
+    """Column statistics are gathered in one aggregation, not per column."""
+    small1, small2 = _wide_frames(snowflake_session, 2)
+    wide1, wide2 = _wide_frames(snowflake_session, 30)
+
+    small_queries = _count_queries(
+        snowflake_session,
+        lambda: SnowflakeCompare(snowflake_session, small1, small2, "ID"),
+    )
+    wide_queries = _count_queries(
+        snowflake_session,
+        lambda: SnowflakeCompare(snowflake_session, wide1, wide2, "ID"),
+    )
+    assert small_queries > 0
+    assert wide_queries == small_queries
+
+
+def test_intersect_compare_stats(snowflake_session):
+    """The batched column statistics agree with the standalone helpers."""
+    schema = StructType(
+        [
+            StructField("ID", IntegerType()),
+            StructField("INTS", IntegerType()),
+            StructField("FLOATS", DoubleType()),
+            StructField("STRS", StringType()),
+            StructField("NUM_STRS", StringType()),
+            StructField("FLAGS", BooleanType()),
+            StructField("DATES", DateType()),
+        ]
+    )
+    df1 = snowflake_session.create_dataframe(
+        [
+            [1, 1, 1.5, "1.0", "1.0", True, datetime(2024, 1, 1).date()],
+            [2, None, 2.0, "2", "2", None, None],
+            [3, 5, None, None, "3", True, datetime(2024, 1, 3).date()],
+            [4, 7, None, "4", None, True, datetime(2024, 1, 4).date()],
+            [5, 9, 5.0, "5", "5", True, datetime(2024, 1, 5).date()],
+        ],
+        schema,
+    )
+    df2 = snowflake_session.create_dataframe(
+        [
+            [1, 1, 1.25, "1.5", "1.5", True, datetime(2024, 1, 1).date()],
+            [2, 4, 2.0, "2", "2", True, datetime(2024, 1, 2).date()],
+            [3, None, 3.0, "abc", "2.75", False, None],
+            [4, 10, 4.0, None, "4", None, datetime(2024, 1, 4).date()],
+            [6, 0, 0.0, "f", "x", False, None],
+        ],
+        schema,
+    )
+
+    compare = SnowflakeCompare(snowflake_session, df1, df2, "ID", abs_tol=0.3)
+    intersect = compare.intersect_rows
+    stats = {s["column"]: s for s in compare.column_stats}
+
+    assert [s["column"] for s in compare.column_stats] == list(
+        compare.intersect_columns()
+    )
+    assert stats["ID"]["match_cnt"] == 4
+    for column in ["INTS", "FLOATS", "STRS", "NUM_STRS", "FLAGS", "DATES"]:
+        col_1, col_2 = f"{column}_DF1", f"{column}_DF2"
+        expected_match = intersect.filter(col(f"{column}_MATCH") == True).count()  # noqa: E712
+        assert stats[column]["match_cnt"] == expected_match, column
+        assert stats[column]["unequal_cnt"] == 4 - expected_match, column
+        assert (
+            stats[column]["null_diff"]
+            == calculate_null_diff(intersect, col_1, col_2).result()
+        ), column
+
+    for column in ["INTS", "FLOATS", "NUM_STRS"]:
+        assert np.isclose(
+            stats[column]["max_diff"],
+            calculate_max_diff(intersect, f"{column}_DF1", f"{column}_DF2").result()[0][
+                0
+            ],
+        ), column
+
+    assert np.isclose(stats["INTS"]["max_diff"], 3)
+    assert stats["INTS"]["null_diff"] == 2
+    assert np.isclose(stats["FLOATS"]["max_diff"], 0.25)
+    assert stats["FLOATS"]["null_diff"] == 2
+    # One unparseable string zeroes the whole column, as in pandas and polars.
+    assert stats["STRS"]["max_diff"] == 0
+    assert stats["STRS"]["null_diff"] == 2
+    assert np.isclose(stats["NUM_STRS"]["max_diff"], 0.5)
+    assert stats["NUM_STRS"]["null_diff"] == 1
+    assert stats["FLAGS"]["max_diff"] == 1
+    assert stats["FLAGS"]["null_diff"] == 2
+    assert stats["DATES"]["max_diff"] == 0
+    assert stats["DATES"]["null_diff"] == 2
+
+    match_columns = [
+        f"{c}_MATCH" for c in ["INTS", "FLOATS", "STRS", "NUM_STRS", "FLAGS", "DATES"]
+    ]
+    all_match = intersect
+    for match_column in match_columns:
+        all_match = all_match.filter(col(match_column) == True)  # noqa: E712
+    assert compare.count_matching_rows() == all_match.count()
+
+
+def test_intersect_compare_stats_with_no_overlapping_rows(snowflake_session):
+    df1 = snowflake_session.createDataFrame(
+        pd.DataFrame({"ID": [1, 2], "A": [1.0, 2.0]})
+    )
+    df2 = snowflake_session.createDataFrame(
+        pd.DataFrame({"ID": [3, 4], "A": [1.0, 2.0]})
+    )
+    compare = SnowflakeCompare(snowflake_session, df1, df2, "ID")
+    stats = {s["column"]: s for s in compare.column_stats}
+    assert stats["A"]["match_cnt"] == 0
+    assert stats["A"]["unequal_cnt"] == 0
+    assert stats["A"]["max_diff"] == 0
+    assert stats["A"]["null_diff"] == 0
+    assert stats["ID"]["match_cnt"] == 0
+    assert compare.count_matching_rows() == 0
+    assert not compare.intersect_rows_match()
+
+
+def _overlapping_frames(snowflake_session):
+    df1 = snowflake_session.createDataFrame(
+        pd.DataFrame({"ID": [1, 2, 3], "A": [1, 2, 3]})
+    )
+    df2 = snowflake_session.createDataFrame(
+        pd.DataFrame({"ID": [2, 3, 4], "A": [2, 30, 4]})
+    )
+    return df1, df2
+
+
+def test_cached_counts_do_not_requery(snowflake_session):
+    """Row counts are captured during the compare and reused afterwards."""
+    df1, df2 = _overlapping_frames(snowflake_session)
+    compare = SnowflakeCompare(snowflake_session, df1, df2, "ID")
+    with mock.patch.object(
+        DataFrame, "count", side_effect=AssertionError("unexpected count()")
+    ):
+        assert compare.count_matching_rows() == 1
+        assert not compare.intersect_rows_match()
+        assert not compare.all_rows_overlap()
+        assert not compare.matches()
+        assert not compare.subset()
+        assert compare._row_count(compare.intersect_rows) == 2
+        assert compare._row_count(compare.df1_unq_rows) == 1
+        assert compare._row_count(compare.df2_unq_rows) == 1
+        compare.sample_mismatch("A")
+        compare.sample_mismatch("ID")
+
+
+def test_sample_mismatch_for_display_and_join_column(snowflake_session):
+    df1, df2 = _overlapping_frames(snowflake_session)
+    compare = SnowflakeCompare(snowflake_session, df1, df2, "ID")
+
+    output = compare.sample_mismatch("a", for_display=True).toPandas()
+    assert list(output.columns) == ["ID", "A (DF1)", "A (DF2)"]
+    assert output.to_dict("records") == [{"ID": 3, "A (DF1)": 3, "A (DF2)": 30}]
+
+    output = compare.sample_mismatch("A").toPandas()
+    assert list(output.columns) == ["ID", "A_DF1", "A_DF2"]
+
+    output = compare.sample_mismatch("ID").toPandas()
+    assert sorted(output["ID"].tolist()) == [1, 4]
+    assert len(compare.sample_mismatch("ID", sample_count=1).toPandas()) == 1
+
+
+def test_max_diff_ignores_nan(snowflake_session):
+    """NaN differences are skipped, as in the other backends."""
+    schema = StructType(
+        [StructField("ID", IntegerType()), StructField("A", DoubleType())]
+    )
+    df1 = snowflake_session.create_dataframe(
+        [[1, 1.0], [2, float("nan")], [3, float("inf")]], schema
+    )
+    df2 = snowflake_session.create_dataframe(
+        [[1, 1.5], [2, 2.0], [3, float("inf")]], schema
+    )
+    compare = SnowflakeCompare(snowflake_session, df1, df2, "ID")
+    stats = {s["column"]: s for s in compare.column_stats}
+    assert np.isclose(stats["A"]["max_diff"], 0.5)
+
+
+def test_max_diff_agg_skips_non_numeric_types(snowflake_session):
+    """Types with no numeric value yield no max diff aggregate."""
+    schema = StructType(
+        [
+            StructField("NUM", DoubleType()),
+            StructField("STR", StringType()),
+            StructField("FLAG", BooleanType()),
+            StructField("DT", DateType()),
+            StructField("ARR", ArrayType(IntegerType())),
+        ]
+    )
+    df = snowflake_session.create_dataframe(
+        [[1.0, "1", True, datetime(2024, 1, 1).date(), [1]]], schema
+    )
+    for column in ["NUM", "STR", "FLAG"]:
+        assert _max_diff_agg(df, column, column) is not None, column
+        assert _max_diff_agg(df, "NUM", column) is not None, column
+    for column in ["DT", "ARR"]:
+        assert _max_diff_agg(df, column, column) is None, column
+        assert _max_diff_agg(df, "NUM", column) is None, column
+        assert _max_diff_agg(df, column, "NUM") is None, column
+
+
+def _mock_agg_results(results):
+    """Return a mock ``agg`` that yields each result in turn, recording arity."""
+    calls = []
+
+    def agg(*exprs):
+        calls.append(len(exprs))
+        result = results[len(calls) - 1]
+        frame = mock.MagicMock()
+        if isinstance(result, Exception):
+            frame.collect.side_effect = result
+        else:
+            frame.collect.return_value = [result]
+        return frame
+
+    return agg, calls
+
+
+def test_collect_column_stats_falls_back_per_column():
+    """A failing max diff is isolated instead of aborting every column stat."""
+    compare = SnowflakeCompare.__new__(SnowflakeCompare)
+    agg, calls = _mock_agg_results(
+        [
+            SnowparkSQLException("bad cast"),
+            (5, 3, None, 1, None),
+            (0.5,),
+            SnowparkSQLException("bad cast"),
+        ]
+    )
+    compare.intersect_rows = mock.MagicMock()
+    compare.intersect_rows.agg.side_effect = agg
+
+    stats = compare._collect_column_stats([lit(i) for i in range(5)], [2, 4])
+
+    assert stats == [5, 3, 0.5, 1, None]
+    assert calls == [5, 5, 1, 1]
+
+
+def test_collect_column_stats_reraises_without_max_diff():
+    compare = SnowflakeCompare.__new__(SnowflakeCompare)
+    agg, _ = _mock_agg_results([SnowparkSQLException("boom")])
+    compare.intersect_rows = mock.MagicMock()
+    compare.intersect_rows.agg.side_effect = agg
+
+    with raises(SnowparkSQLException, match="boom"):
+        compare._collect_column_stats([lit(1), lit(2)], [])
