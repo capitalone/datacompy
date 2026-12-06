@@ -191,6 +191,61 @@ def test_polars_string_comparator_separately_built_categoricals():
     assert result.to_list() == [False, True, True, True]
 
 
+def test_polars_string_comparator_enums():
+    comparator = PolarsStringComparator()
+    enum_abc = pl.Enum(["A", "B", "C"])
+    df = pl.DataFrame(
+        {
+            "a": pl.Series(["A", "B", None, "C"], dtype=enum_abc),
+            "b": pl.Series(["B", "B", None, "C"], dtype=enum_abc),
+        }
+    )
+
+    result = df.select(_polars_compare(comparator, df)).to_series()
+    assert result.to_list() == [False, True, True, True]
+
+    # Different Enum category sets and category ordering compare by label.
+    df_diff_cats = pl.DataFrame(
+        {
+            "a": pl.Series(["A", "B", None], dtype=pl.Enum(["A", "B"])),
+            "b": pl.Series(["B", "B", None], dtype=pl.Enum(["C", "B"])),
+        }
+    )
+    result_diff = df_diff_cats.select(
+        _polars_compare(comparator, df_diff_cats)
+    ).to_series()
+    assert result_diff.to_list() == [False, True, True]
+
+    # Enum comparison matches Categorical: ignore_space/ignore_case do not normalize.
+    df_exact = pl.DataFrame(
+        {
+            "a": pl.Series(["A", "  a  "], dtype=pl.Enum(["A", "  a  "])),
+            "b": pl.Series(["A", "A"], dtype=pl.Enum(["A", "  a  "])),
+        }
+    )
+    result_exact = df_exact.select(
+        _polars_compare(comparator, df_exact, ignore_space=True, ignore_case=True)
+    ).to_series()
+    assert result_exact.to_list() == [True, False]
+
+
+def test_polars_string_comparator_enum_vs_categorical():
+    comparator = PolarsStringComparator()
+    df = pl.DataFrame(
+        {
+            "enum_col": pl.Series(["A", "B", None], dtype=pl.Enum(["A", "B", "C"])),
+            "cat_col": pl.Series(["A", "C", None], dtype=pl.Categorical),
+        }
+    )
+
+    assert df.select(
+        _polars_compare(comparator, df, left="enum_col", right="cat_col")
+    ).to_series().to_list() == [True, False, True]
+    assert df.select(
+        _polars_compare(comparator, df, left="cat_col", right="enum_col")
+    ).to_series().to_list() == [True, False, True]
+
+
 # tests for PandasStringComparator
 def test_pandas_string_comparator_exact_match():
     comparator = PandasStringComparator()
