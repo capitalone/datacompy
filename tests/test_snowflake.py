@@ -2835,6 +2835,49 @@ def test_sample_mismatch_for_display_and_join_column(snowflake_session):
     assert len(compare.sample_mismatch("ID", sample_count=1).toPandas()) == 1
 
 
+@pytest.mark.usefixtures("requires_live_snowflake_session")
+def test_sample_mismatches_for_report_matches_sample_mismatch(snowflake_session):
+    """Concurrent report samples match the per-column sample_mismatch path."""
+    df1 = snowflake_session.createDataFrame(
+        pd.DataFrame(
+            {
+                "ID": [1, 2, 3, 4],
+                "A": [1.0, 2.0, 3.0, 4.0],
+                "B": ["w", "x", "y", "z"],
+            }
+        )
+    )
+    df2 = snowflake_session.createDataFrame(
+        pd.DataFrame(
+            {
+                "ID": [1, 2, 3, 4],
+                "A": [1.0, 9.0, 3.0, 9.0],
+                "B": ["w", "x", "q", "z"],
+            }
+        )
+    )
+    compare = SnowflakeCompare(
+        snowflake_session, df1, df2, "ID", df1_name="left", df2_name="right"
+    )
+
+    batched = compare._sample_mismatches_for_report(sample_count=10)
+    expected = [
+        compare.sample_mismatch(column, sample_count=10, for_display=True)
+        for column in ["A", "B"]
+    ]
+    assert len(batched) == len(expected) == 2
+    for got, want in zip(batched, expected, strict=True):
+        got_pdf = got if isinstance(got, pd.DataFrame) else got.toPandas()
+        want_pdf = want.toPandas()
+        assert_frame_equal(
+            got_pdf.sort_values("ID").reset_index(drop=True),
+            want_pdf.sort_values("ID").reset_index(drop=True),
+            check_dtype=False,
+        )
+
+    assert compare._sample_mismatches_for_report(sample_count=0) == []
+
+
 def test_max_diff_ignores_nan(snowflake_session):
     """NaN differences are skipped, as in the other backends."""
     schema = StructType(
