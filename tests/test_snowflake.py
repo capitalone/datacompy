@@ -37,7 +37,9 @@ from datacompy.comparator.base import BaseComparator
 from datacompy.comparator.string import SNOWFLAKE_STRING_TYPE
 from datacompy.comparator.utility import get_snowflake_column_dtypes
 from datacompy.snowflake import (
+    _AGG_EXPR_CHUNK_SIZE,
     SnowflakeCompare,
+    _all_match_columns_expr,
     _generate_id_within_group,
     _max_diff_agg,
     calculate_max_diff,
@@ -63,6 +65,13 @@ from snowflake.snowpark.types import (
 )
 
 pd.DataFrame.iteritems = pd.DataFrame.items  # Pandas 2+ compatability
+
+
+def _with_match(df, col_1, col_2, col_match, **kwargs):
+    """Apply columns_equal as a named column (Column-return API)."""
+    return df.withColumn(col_match, columns_equal(df, col_1, col_2, **kwargs))
+
+
 np.bool = np.bool_  # Numpy 1.24.3+ comptability
 
 
@@ -76,7 +85,7 @@ NULL|4|False
 NULL|NULL|True"""
 
     df = snowflake_session.createDataFrame(pd.read_csv(StringIO(data), sep="|"))
-    actual_out = columns_equal(df, "A", "B", "ACTUAL", abs_tol=0.2).toPandas()["ACTUAL"]
+    actual_out = _with_match(df, "A", "B", "ACTUAL", abs_tol=0.2).toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
     assert_series_equal(expect_out, actual_out, check_names=False)
 
@@ -90,7 +99,7 @@ def test_numeric_columns_equal_rel(snowflake_session):
 NULL|4|False
 NULL|NULL|True"""
     df = snowflake_session.createDataFrame(pd.read_csv(StringIO(data), sep="|"))
-    actual_out = columns_equal(df, "A", "B", "ACTUAL", rel_tol=0.2).toPandas()["ACTUAL"]
+    actual_out = _with_match(df, "A", "B", "ACTUAL", rel_tol=0.2).toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
     assert_series_equal(expect_out, actual_out, check_names=False)
 
@@ -111,7 +120,7 @@ something||False
 |something|False
 ||True"""
     df = snowflake_session.createDataFrame(pd.read_csv(StringIO(data), sep="|"))
-    actual_out = columns_equal(df, "A", "B", "ACTUAL", rel_tol=0.2).toPandas()["ACTUAL"]
+    actual_out = _with_match(df, "A", "B", "ACTUAL", rel_tol=0.2).toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
     assert_series_equal(expect_out, actual_out, check_names=False)
 
@@ -132,7 +141,7 @@ something||False
 |something|False
 ||True"""
     df = snowflake_session.createDataFrame(pd.read_csv(StringIO(data), sep="|"))
-    actual_out = columns_equal(
+    actual_out = _with_match(
         df, "A", "B", "ACTUAL", rel_tol=0.2, ignore_spaces=True
     ).toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
@@ -150,7 +159,7 @@ def test_date_columns_equal(snowflake_session):
     pdf = pd.read_csv(io.StringIO(data), sep="|")
     df = snowflake_session.createDataFrame(pdf)
     # First compare just the strings
-    actual_out = columns_equal(df, "A", "B", "ACTUAL", rel_tol=0.2).toPandas()["ACTUAL"]
+    actual_out = _with_match(df, "A", "B", "ACTUAL", rel_tol=0.2).toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
     assert_series_equal(expect_out, actual_out, check_names=False)
 
@@ -158,11 +167,11 @@ def test_date_columns_equal(snowflake_session):
     pdf["A"] = pd.to_datetime(pdf["A"])
     pdf["B"] = pd.to_datetime(pdf["B"])
     df = snowflake_session.createDataFrame(pdf)
-    actual_out = columns_equal(df, "A", "B", "ACTUAL", rel_tol=0.2).toPandas()["ACTUAL"]
+    actual_out = _with_match(df, "A", "B", "ACTUAL", rel_tol=0.2).toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
     assert_series_equal(expect_out, actual_out, check_names=False)
     # and reverse
-    actual_out_rev = columns_equal(df, "B", "A", "ACTUAL", rel_tol=0.2).toPandas()[
+    actual_out_rev = _with_match(df, "B", "A", "ACTUAL", rel_tol=0.2).toPandas()[
         "ACTUAL"
     ]
     assert_series_equal(expect_out, actual_out_rev, check_names=False)
@@ -179,7 +188,7 @@ def test_date_columns_equal_with_ignore_spaces(snowflake_session):
     pdf = pd.read_csv(io.StringIO(data), sep="|")
     df = snowflake_session.createDataFrame(pdf)
     # First compare just the strings
-    actual_out = columns_equal(
+    actual_out = _with_match(
         df, "A", "B", "ACTUAL", rel_tol=0.2, ignore_spaces=True
     ).toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
@@ -193,13 +202,13 @@ def test_date_columns_equal_with_ignore_spaces(snowflake_session):
         pdf["A"] = pd.to_datetime(pdf["A"])
         pdf["B"] = pd.to_datetime(pdf["B"])
     df = snowflake_session.createDataFrame(pdf)
-    actual_out = columns_equal(
+    actual_out = _with_match(
         df, "A", "B", "ACTUAL", rel_tol=0.2, ignore_spaces=True
     ).toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
     assert_series_equal(expect_out, actual_out, check_names=False)
     # and reverse
-    actual_out_rev = columns_equal(
+    actual_out_rev = _with_match(
         df, "B", "A", "ACTUAL", rel_tol=0.2, ignore_spaces=True
     ).toPandas()["ACTUAL"]
     assert_series_equal(expect_out, actual_out_rev, check_names=False)
@@ -222,12 +231,12 @@ def test_columns_equal_same_type_dif_length(snowflake_session):
 
     df = snowflake_session.create_dataframe(data, schema=schema)
     assert (
-        columns_equal(df, "NAME", "NAME_COPY", "NAME_ACTUAL")
+        _with_match(df, "NAME", "NAME_COPY", "NAME_ACTUAL")
         .toPandas()["NAME_ACTUAL"]
         .all()
     )
     assert (
-        columns_equal(df, "DECIMAL_VAL", "DECIMAL_VAL_COPY", "DECIMAL_VAL_ACTUAL")
+        _with_match(df, "DECIMAL_VAL", "DECIMAL_VAL_COPY", "DECIMAL_VAL_ACTUAL")
         .toPandas()["DECIMAL_VAL_ACTUAL"]
         .all()
     )
@@ -240,14 +249,14 @@ def test_date_columns_unequal(snowflake_session):
     pdf["A_DT"] = pd.to_datetime(pdf["A"])
     pdf["B_DT"] = pd.to_datetime(pdf["B"])
     df = snowflake_session.createDataFrame(pdf)
-    assert columns_equal(df, "A", "A_DT", "ACTUAL").toPandas()["ACTUAL"].all()
-    assert columns_equal(df, "B", "B_DT", "ACTUAL").toPandas()["ACTUAL"].all()
-    assert columns_equal(df, "A_DT", "A", "ACTUAL").toPandas()["ACTUAL"].all()
-    assert columns_equal(df, "B_DT", "B", "ACTUAL").toPandas()["ACTUAL"].all()
-    assert not columns_equal(df, "B_DT", "A", "ACTUAL").toPandas()["ACTUAL"].any()
-    assert not columns_equal(df, "A_DT", "B", "ACTUAL").toPandas()["ACTUAL"].any()
-    assert not columns_equal(df, "A", "B_DT", "ACTUAL").toPandas()["ACTUAL"].any()
-    assert not columns_equal(df, "B", "A_DT", "ACTUAL").toPandas()["ACTUAL"].any()
+    assert _with_match(df, "A", "A_DT", "ACTUAL").toPandas()["ACTUAL"].all()
+    assert _with_match(df, "B", "B_DT", "ACTUAL").toPandas()["ACTUAL"].all()
+    assert _with_match(df, "A_DT", "A", "ACTUAL").toPandas()["ACTUAL"].all()
+    assert _with_match(df, "B_DT", "B", "ACTUAL").toPandas()["ACTUAL"].all()
+    assert not _with_match(df, "B_DT", "A", "ACTUAL").toPandas()["ACTUAL"].any()
+    assert not _with_match(df, "A_DT", "B", "ACTUAL").toPandas()["ACTUAL"].any()
+    assert not _with_match(df, "A", "B_DT", "ACTUAL").toPandas()["ACTUAL"].any()
+    assert not _with_match(df, "B", "A_DT", "ACTUAL").toPandas()["ACTUAL"].any()
 
 
 def test_bad_date_columns(snowflake_session):
@@ -261,8 +270,8 @@ def test_bad_date_columns(snowflake_session):
     pdf = pd.DataFrame(data)
     pdf["A_DT"] = pd.to_datetime(pdf["A"])
     df = snowflake_session.createDataFrame(pdf)
-    assert not columns_equal(df, "A_DT", "B", "ACTUAL").toPandas()["ACTUAL"].all()
-    assert columns_equal(df, "A_DT", "B", "ACTUAL").toPandas()["ACTUAL"].any()
+    assert not _with_match(df, "A_DT", "B", "ACTUAL").toPandas()["ACTUAL"].all()
+    assert _with_match(df, "A_DT", "B", "ACTUAL").toPandas()["ACTUAL"].any()
 
 
 def test_rounded_date_columns(snowflake_session):
@@ -278,7 +287,7 @@ def test_rounded_date_columns(snowflake_session):
     pdf = pd.DataFrame(data)
     pdf["A_DT"] = pd.to_datetime(pdf["A"])
     df = snowflake_session.createDataFrame(pdf)
-    actual = columns_equal(df, "A_DT", "B", "ACTUAL").toPandas()["ACTUAL"]
+    actual = _with_match(df, "A_DT", "B", "ACTUAL").toPandas()["ACTUAL"]
     expected = df.select("EXP").toPandas()["EXP"]
     assert_series_equal(actual, expected, check_names=False)
 
@@ -296,7 +305,7 @@ def test_decimal_float_columns_equal(snowflake_session):
     ]
     pdf = pd.DataFrame(data)
     df = snowflake_session.createDataFrame(pdf)
-    actual_out = columns_equal(df, "A", "B", "ACTUAL").toPandas()["ACTUAL"]
+    actual_out = _with_match(df, "A", "B", "ACTUAL").toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
     assert_series_equal(expect_out, actual_out, check_names=False)
 
@@ -314,9 +323,7 @@ def test_decimal_float_columns_equal_rel(snowflake_session):
     ]
     pdf = pd.DataFrame(data)
     df = snowflake_session.createDataFrame(pdf)
-    actual_out = columns_equal(df, "A", "B", "ACTUAL", abs_tol=0.001).toPandas()[
-        "ACTUAL"
-    ]
+    actual_out = _with_match(df, "A", "B", "ACTUAL", abs_tol=0.001).toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
     assert_series_equal(expect_out, actual_out, check_names=False)
 
@@ -338,7 +345,7 @@ def test_decimal_columns_equal(snowflake_session):
     ]
     pdf = pd.DataFrame(data)
     df = snowflake_session.createDataFrame(pdf)
-    actual_out = columns_equal(df, "A", "B", "ACTUAL").toPandas()["ACTUAL"]
+    actual_out = _with_match(df, "A", "B", "ACTUAL").toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
     assert_series_equal(expect_out, actual_out, check_names=False)
 
@@ -360,9 +367,7 @@ def test_decimal_columns_equal_rel(snowflake_session):
     ]
     pdf = pd.DataFrame(data)
     df = snowflake_session.createDataFrame(pdf)
-    actual_out = columns_equal(df, "A", "B", "ACTUAL", abs_tol=0.001).toPandas()[
-        "ACTUAL"
-    ]
+    actual_out = _with_match(df, "A", "B", "ACTUAL", abs_tol=0.001).toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
     assert_series_equal(expect_out, actual_out, check_names=False)
 
@@ -382,7 +387,7 @@ def test_infinity_and_beyond(snowflake_session):
     ]
     pdf = pd.DataFrame(data)
     df = snowflake_session.createDataFrame(pdf)
-    actual_out = columns_equal(df, "A", "B", "ACTUAL").toPandas()["ACTUAL"]
+    actual_out = _with_match(df, "A", "B", "ACTUAL").toPandas()["ACTUAL"]
     expect_out = df.select("EXPECTED").toPandas()["EXPECTED"]
     assert_series_equal(expect_out, actual_out, check_names=False)
 
@@ -1960,7 +1965,7 @@ def test_custom_comparator_snowflake(snowflake_session):
     class StringLengthComparator(BaseComparator):
         """A custom comparator that matches strings based on length."""
 
-        def compare(self, dataframe, col1, col2, col_match):
+        def compare(self, dataframe, col1, col2, **kwargs):
             base_dtype, compare_dtype = get_snowflake_column_dtypes(
                 dataframe, col1, col2
             )
@@ -1971,12 +1976,9 @@ def test_custom_comparator_snowflake(snowflake_session):
                 compare_dtype.startswith(t) for t in SNOWFLAKE_STRING_TYPE
             )
             if base_string_type and compare_string_type:
-                return dataframe.withColumn(
-                    col_match,
-                    when(length(col(col1)) == length(col(col2)), lit(True)).otherwise(
-                        lit(False)
-                    ),
-                )
+                return when(
+                    length(col(col1)) == length(col(col2)), lit(True)
+                ).otherwise(lit(False))
             return None
 
     df1 = snowflake_session.createDataFrame([(1, "apple")], ["id", "value"])
@@ -2934,6 +2936,24 @@ def _mock_agg_results(results):
     return agg, calls
 
 
+def test_all_match_columns_expr(snowflake_session):
+    """Balanced AND agrees with filtering on every match column."""
+    for n in (1, 2, 3, _AGG_EXPR_CHUNK_SIZE + 1):
+        match_columns = [f"M{i}" for i in range(n)]
+        schema = StructType(
+            [StructField(name, BooleanType()) for name in match_columns]
+        )
+        rows = [[True] * n, [True] * (n - 1) + [False]]
+        df = snowflake_session.create_dataframe(rows, schema)
+
+        matched = df.where(_all_match_columns_expr(match_columns))
+        expected = df
+        for name in match_columns:
+            expected = expected.where(col(name) == True)  # noqa: E712
+
+        assert matched.count() == expected.count() == 1
+
+
 def test_collect_column_stats_falls_back_per_column():
     """A failing max diff is isolated instead of aborting every column stat."""
     compare = SnowflakeCompare.__new__(SnowflakeCompare)
@@ -2952,6 +2972,22 @@ def test_collect_column_stats_falls_back_per_column():
 
     assert stats == [5, 3, 0.5, 1, None]
     assert calls == [5, 5, 1, 1]
+
+
+def test_collect_column_stats_chunks_wide_aggregations():
+    """Wide stats aggregations are split so each agg() stays shallow."""
+    compare = SnowflakeCompare.__new__(SnowflakeCompare)
+    n_exprs = _AGG_EXPR_CHUNK_SIZE + 3
+    first = tuple(range(_AGG_EXPR_CHUNK_SIZE))
+    second = tuple(range(_AGG_EXPR_CHUNK_SIZE, n_exprs))
+    agg, calls = _mock_agg_results([first, second])
+    compare.intersect_rows = mock.MagicMock()
+    compare.intersect_rows.agg.side_effect = agg
+
+    stats = compare._collect_column_stats([lit(i) for i in range(n_exprs)], [])
+
+    assert stats == list(range(n_exprs))
+    assert calls == [_AGG_EXPR_CHUNK_SIZE, 3]
 
 
 def test_collect_column_stats_reraises_without_max_diff():
