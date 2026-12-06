@@ -79,10 +79,6 @@ from datacompy.comparator.base import BaseComparator
 
 LOG = logging.getLogger(__name__)
 
-# Snowpark walks aggregate expression trees recursively. Keep each agg() call
-# shallow enough that wide compares stay under the default recursion limit.
-_AGG_EXPR_CHUNK_SIZE = 64
-
 
 NUMERIC_SNOWPARK_TYPES = [
     ByteType,
@@ -756,19 +752,12 @@ class SnowflakeCompare(BaseCompare):
 
         def run(exprs: List["sp.Column"]) -> List[Any]:
             # The output holds only these aggregates, so the aliases cannot
-            # collide with a user column name. Chunk wide aggs so Snowpark's
-            # recursive expression walk stays under the default limit.
+            # collide with a user column name.
             if not exprs:
                 return []
-            results: List[Any] = []
-            for start in range(0, len(exprs), _AGG_EXPR_CHUNK_SIZE):
-                chunk = exprs[start : start + _AGG_EXPR_CHUNK_SIZE]
-                aliased = [
-                    e.alias(f"_DATACOMPY_STAT_{start + i}") for i, e in enumerate(chunk)
-                ]
-                # A global aggregation always returns exactly one row.
-                results.extend(list(self.intersect_rows.agg(*aliased).collect()[0]))
-            return results
+            aliased = [e.alias(f"_DATACOMPY_STAT_{i}") for i, e in enumerate(exprs)]
+            # A global aggregation always returns exactly one row.
+            return list(self.intersect_rows.agg(*aliased).collect()[0])
 
         try:
             return run(agg_exprs)
