@@ -900,6 +900,36 @@ class SnowflakeCompare(BaseCompare):
 
         return mismatch_df.limit(sample_count)
 
+    def _sample_mismatches_for_report(self, sample_count: int) -> List[Any]:
+        """Sample mismatches for all unequal columns concurrently.
+
+        Builds the same per-column frames as :meth:`sample_mismatch` (so mixed
+        dtypes stay isolated), then materializes them with async
+        ``to_pandas(block=False)`` so the round trips overlap. Results are
+        gathered in column order for report rendering.
+
+        Snowpark local testing does not support async jobs; in that case the
+        frames are collected sequentially.
+        """
+        if sample_count <= 0:
+            return []
+
+        samples = [
+            self.sample_mismatch(col_stat["column"], sample_count, for_display=True)
+            for col_stat in self.column_stats
+            if col_stat["unequal_cnt"] > 0
+        ]
+        samples = [sample for sample in samples if sample is not None]
+        if not samples:
+            return []
+
+        try:
+            jobs = [sample.to_pandas(block=False) for sample in samples]
+        except NotImplementedError:
+            # Local testing mode rejects async jobs.
+            return [sample.to_pandas() for sample in samples]
+        return [job.result() for job in jobs]
+
     def all_mismatch(self, ignore_matching_cols: bool = False) -> "sp.DataFrame":
         """Get all rows with any columns that have a mismatch.
 
