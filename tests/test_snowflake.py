@@ -37,7 +37,6 @@ from datacompy.comparator.base import BaseComparator
 from datacompy.comparator.string import SNOWFLAKE_STRING_TYPE
 from datacompy.comparator.utility import get_snowflake_column_dtypes
 from datacompy.snowflake import (
-    _AGG_EXPR_CHUNK_SIZE,
     SnowflakeCompare,
     _all_match_columns_expr,
     _generate_id_within_group,
@@ -2900,7 +2899,7 @@ def _mock_agg_results(results):
 
 def test_all_match_columns_expr(snowflake_session):
     """Balanced AND agrees with filtering on every match column."""
-    for n in (1, 2, 3, _AGG_EXPR_CHUNK_SIZE + 1):
+    for n in (1, 2, 3, 65):
         match_columns = [f"M{i}" for i in range(n)]
         schema = StructType(
             [StructField(name, BooleanType()) for name in match_columns]
@@ -2934,22 +2933,6 @@ def test_collect_column_stats_falls_back_per_column():
 
     assert stats == [5, 3, 0.5, 1, None]
     assert calls == [5, 5, 1, 1]
-
-
-def test_collect_column_stats_chunks_wide_aggregations():
-    """Wide stats aggregations are split so each agg() stays shallow."""
-    compare = SnowflakeCompare.__new__(SnowflakeCompare)
-    n_exprs = _AGG_EXPR_CHUNK_SIZE + 3
-    first = tuple(range(_AGG_EXPR_CHUNK_SIZE))
-    second = tuple(range(_AGG_EXPR_CHUNK_SIZE, n_exprs))
-    agg, calls = _mock_agg_results([first, second])
-    compare.intersect_rows = mock.MagicMock()
-    compare.intersect_rows.agg.side_effect = agg
-
-    stats = compare._collect_column_stats([lit(i) for i in range(n_exprs)], [])
-
-    assert stats == list(range(n_exprs))
-    assert calls == [_AGG_EXPR_CHUNK_SIZE, 3]
 
 
 def test_collect_column_stats_reraises_without_max_diff():
