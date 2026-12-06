@@ -25,7 +25,7 @@ import logging
 from collections import Counter
 from copy import deepcopy
 from functools import reduce
-from operator import and_, or_
+from operator import or_
 from typing import Any, Dict, List, Tuple, Union, cast
 
 import snowflake.snowpark as sp
@@ -78,6 +78,10 @@ from datacompy.comparator import (
 from datacompy.comparator.base import BaseComparator
 
 LOG = logging.getLogger(__name__)
+
+# Snowpark walks aggregate expression trees recursively. Keep each agg() call
+# shallow enough that wide compares stay under the default recursion limit.
+_AGG_EXPR_CHUNK_SIZE = 64
 
 
 NUMERIC_SNOWPARK_TYPES = [
@@ -598,16 +602,20 @@ class SnowflakeCompare(BaseCompare):
         Finally calculates and stores the compare metrics for matching column pairs.
         """
         LOG.debug("Comparing intersection")
+        match_names: List[str] = []
+        match_exprs: List[Any] = []
         for c in self.intersect_columns():
-            if c not in self.join_columns:
-                col_1 = f"{c}_{self.df1_name}"
-                col_2 = f"{c}_{self.df2_name}"
-                col_match = f"{c}_MATCH"
-                self.intersect_rows = columns_equal(
+            if c in self.join_columns:
+                continue
+            col_1 = f"{c}_{self.df1_name}"
+            col_2 = f"{c}_{self.df2_name}"
+            col_match = f"{c}_MATCH"
+            match_names.append(col_match)
+            match_exprs.append(
+                columns_equal(
                     dataframe=self.intersect_rows,
                     col_1=col_1,
                     col_2=col_2,
-                    col_match=col_match,
                     rel_tol=get_column_tolerance(c, self._rel_tol_dict),
                     abs_tol=get_column_tolerance(c, self._abs_tol_dict),
                     ignore_spaces=ignore_spaces,
@@ -615,6 +623,14 @@ class SnowflakeCompare(BaseCompare):
                     comparators=self._get_comparators(),
                     symmetric_tolerance=self.symmetric_tolerance,
                 )
+            )
+        if match_names:
+            # One with_columns keeps the plan shallow; chained withColumn used
+            # to recurse past the default Python limit on wide compares.
+            self.intersect_rows = self.intersect_rows.with_columns(
+                match_names, match_exprs
+            )
+            self.intersect_rows = self.intersect_rows.cache_result()
 
         # Every per-column statistic (match count, max diff, null diff) plus the
         # row count and all-columns matching-row count is gathered in a single
@@ -645,12 +661,10 @@ class SnowflakeCompare(BaseCompare):
 
         matching_rows_pos: int | None = None
         if match_columns:
-            all_match = reduce(
-                and_,
-                (col(c) == True for c in match_columns),  # noqa: E712
-            )
             matching_rows_pos = len(agg_exprs)
-            agg_exprs.append(sum_(when(all_match, 1).otherwise(0)))
+            agg_exprs.append(
+                sum_(when(_all_match_columns_expr(match_columns), 1).otherwise(0))
+            )
 
         stats = self._collect_column_stats(agg_exprs, max_diff_positions)
         all_rows_count = int(stats[0])
@@ -742,10 +756,19 @@ class SnowflakeCompare(BaseCompare):
 
         def run(exprs: List["sp.Column"]) -> List[Any]:
             # The output holds only these aggregates, so the aliases cannot
-            # collide with a user column name.
-            aliased = [e.alias(f"_DATACOMPY_STAT_{i}") for i, e in enumerate(exprs)]
-            # A global aggregation always returns exactly one row.
-            return list(self.intersect_rows.agg(*aliased).collect()[0])
+            # collide with a user column name. Chunk wide aggs so Snowpark's
+            # recursive expression walk stays under the default limit.
+            if not exprs:
+                return []
+            results: List[Any] = []
+            for start in range(0, len(exprs), _AGG_EXPR_CHUNK_SIZE):
+                chunk = exprs[start : start + _AGG_EXPR_CHUNK_SIZE]
+                aliased = [
+                    e.alias(f"_DATACOMPY_STAT_{start + i}") for i, e in enumerate(chunk)
+                ]
+                # A global aggregation always returns exactly one row.
+                results.extend(list(self.intersect_rows.agg(*aliased).collect()[0]))
+            return results
 
         try:
             return run(agg_exprs)
@@ -958,42 +981,39 @@ class SnowflakeCompare(BaseCompare):
             for c in self.join_columns:
                 to_return = to_return.withColumnRenamed(f"{c}_{self.df1_name}", c)
             return to_return
-        for c in self.intersect_rows.columns:
-            if c.endswith("_MATCH"):
-                orig_col_name = c[:-6]
 
-                col_comparison = columns_equal(
-                    dataframe=self.intersect_rows,
-                    col_1=f"{orig_col_name}_{self.df1_name}",
-                    col_2=f"{orig_col_name}_{self.df2_name}",
-                    col_match=c,
-                    rel_tol=get_column_tolerance(orig_col_name, self._rel_tol_dict),
-                    abs_tol=get_column_tolerance(orig_col_name, self._abs_tol_dict),
-                    ignore_spaces=self.ignore_spaces,
-                    ignore_case=self.ignore_case,
-                    comparators=self._get_comparators(),
-                    symmetric_tolerance=self.symmetric_tolerance,
+        match_cols = [c for c in self.intersect_rows.columns if c.endswith("_MATCH")]
+        if match_cols:
+            agg_exprs = [
+                sum_(when(col(c) == False, 1).otherwise(0))  # noqa: E712
+                for c in match_cols
+            ]
+            mismatch_row = self.intersect_rows.agg(*agg_exprs).collect()[0]
+            mismatch_counts = {
+                c: (mismatch_row[i] or 0) for i, c in enumerate(match_cols)
+            }
+        else:
+            mismatch_counts = {}
+
+        for c in match_cols:
+            orig_col_name = c[:-6]
+            # SUM over zero rows is NULL, so default to 0 the way
+            # _intersect_compare does.
+            if not ignore_matching_cols or (
+                ignore_matching_cols and mismatch_counts[c] > 0
+            ):
+                LOG.debug(f"Adding column {orig_col_name} to the result.")
+                match_list.append(c)
+                return_list.extend(
+                    [
+                        f"{orig_col_name}_{self.df1_name}",
+                        f"{orig_col_name}_{self.df2_name}",
+                    ]
                 )
-
-                if not ignore_matching_cols or (
-                    ignore_matching_cols
-                    and col_comparison.select(c)
-                    .where(col(c) == False)  # noqa: E712
-                    .count()
-                    > 0
-                ):
-                    LOG.debug(f"Adding column {orig_col_name} to the result.")
-                    match_list.append(c)
-                    return_list.extend(
-                        [
-                            f"{orig_col_name}_{self.df1_name}",
-                            f"{orig_col_name}_{self.df2_name}",
-                        ]
-                    )
-                elif ignore_matching_cols:
-                    LOG.debug(
-                        f"Column {orig_col_name} is equal in df1 and df2. It will not be added to the result."
-                    )
+            elif ignore_matching_cols:
+                LOG.debug(
+                    f"Column {orig_col_name} is equal in df1 and df2. It will not be added to the result."
+                )
         if len(match_list) == 0:
             LOG.info("No match columns found, returning mismatches based on unq_rows")
             df1_cols = [f"{cols}_{self.df1_name}" for cols in self.join_columns]
@@ -1043,7 +1063,6 @@ def columns_equal(
     dataframe: "sp.DataFrame",
     col_1: str,
     col_2: str,
-    col_match: str,
     rel_tol: float = 0,
     abs_tol: float = 0,
     ignore_spaces: bool = False,
@@ -1051,10 +1070,11 @@ def columns_equal(
     comparators: List[BaseComparator] | None = None,
     symmetric_tolerance: bool = False,
     **kwargs,
-) -> "sp.DataFrame":
+) -> "sp.Column":
     """Compare two columns from a dataframe.
 
-    Returns a True/False series with the same index as column 1.
+    Returns a boolean Snowpark Column for use with ``.withColumn(...)`` /
+    ``.with_columns(...)``.
 
     - Two nulls (np.nan) will evaluate to True.
     - A null and a non-null value will evaluate to False.
@@ -1072,8 +1092,6 @@ def columns_equal(
         The first column to look at
     col_2 : str
         The second column
-    col_match : str
-        The matching column denoting if the compare was a match or not
     rel_tol : float, optional
         Relative tolerance
     abs_tol : float, optional
@@ -1092,9 +1110,16 @@ def columns_equal(
 
     Returns
     -------
-    sp.DataFrame
-        A column of boolean values are added.  True == the values match, False == the
-        values don't match.
+    sp.Column
+        Boolean Column: True if values match according to the rules above,
+        False otherwise.
+
+    Note
+    ----
+    This used to return a DataFrame with a ``col_match`` column added. It now
+    returns a Column expression for use with ``.withColumn`` /
+    ``.with_columns``, matching Spark. Custom Snowflake comparators must return
+    a Column (or ``None``), not a DataFrame.
     """
     comparators_ = comparators
     if not comparators_:
@@ -1106,13 +1131,12 @@ def columns_equal(
     symmetric_kwargs = {"symmetric": True} if symmetric_tolerance else {}
     for comparator in comparators_:
         if isinstance(comparator, SnowflakeBooleanComparator):
-            compare = comparator.compare(dataframe, col_1, col_2, col_match)
+            compare = comparator.compare(dataframe, col_1, col_2)
         elif isinstance(comparator, SnowflakeNumericComparator):
             compare = comparator.compare(
                 dataframe,
                 col_1,
                 col_2,
-                col_match,
                 rtol=rel_tol,
                 atol=abs_tol,
                 **symmetric_kwargs,
@@ -1122,16 +1146,15 @@ def columns_equal(
                 dataframe,
                 col_1,
                 col_2,
-                col_match,
                 ignore_space=ignore_spaces,
                 ignore_case=ignore_case,
             )
         elif isinstance(comparator, SnowflakeArrayLikeComparator):
-            compare = comparator.compare(dataframe, col_1, col_2, col_match)
+            compare = comparator.compare(dataframe, col_1, col_2)
         else:
             # for custom comparators pass all the available parameters
             # custom comparators can ignore what they don't need.
-            compare = comparator.compare(dataframe, col_1, col_2, col_match, **kwargs)
+            compare = comparator.compare(dataframe, col_1, col_2, **kwargs)
 
         if compare is not None:
             LOG.info(
@@ -1141,7 +1164,7 @@ def columns_equal(
 
     # No comparator claimed the pair. Fallback to two nulls compare equal,
     # everything else is a mismatch.
-    return dataframe.withColumn(col_match, col(col_1).isNull() & col(col_2).isNull())
+    return col(col_1).isNull() & col(col_2).isNull()
 
 
 def get_merged_columns(
