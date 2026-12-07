@@ -566,6 +566,11 @@ class SnowflakeCompare(BaseCompare):
         df1_cols = get_merged_columns(df1, outer_join, self.df1_name)
         df2_cols = get_merged_columns(df2, outer_join, self.df2_name)
 
+        # Materialize the join once so merge counts, unique-row slices, and the
+        # later match-column cache all read the same temp table instead of
+        # re-running the EQUAL_NULL full outer join.
+        outer_join = outer_join.cache_result()
+
         merge_counts = {
             row[0]: int(row[1])
             for row in outer_join.group_by("_merge").count().collect()
@@ -588,7 +593,6 @@ class SnowflakeCompare(BaseCompare):
             "Number of rows in df1 and df2 (not necessarily equal): "
             f"{self._intersect_rows_count}"
         )
-        self.intersect_rows = self.intersect_rows.cache_result()
 
     def _intersect_compare(self, ignore_spaces: bool, ignore_case: bool) -> None:
         """Run the comparison on the intersect dataframe.
@@ -622,7 +626,10 @@ class SnowflakeCompare(BaseCompare):
             )
         if match_names:
             # One with_columns keeps the plan shallow; chained withColumn used
-            # to recurse past the default Python limit on wide compares.
+            # to recurse past the default Python limit on wide compares. Cache
+            # only after match columns are attached so the wide BOTH+MATCH
+            # frame is written once (the join itself is already cached in
+            # _dataframe_merge).
             self.intersect_rows = self.intersect_rows.with_columns(
                 match_names, match_exprs
             )
