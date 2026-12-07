@@ -50,7 +50,9 @@ from pandas.testing import assert_frame_equal, assert_series_equal
 from pytest import raises
 from snowflake.snowpark import DataFrame
 from snowflake.snowpark.exceptions import SnowparkSQLException
-from snowflake.snowpark.functions import col, length, lit, when
+from snowflake.snowpark.functions import col, count, length, lit, when
+from snowflake.snowpark.functions import max as max_
+from snowflake.snowpark.functions import sum as sum_
 from snowflake.snowpark.types import (
     ArrayType,
     BooleanType,
@@ -2880,23 +2882,6 @@ def test_max_diff_agg_skips_non_numeric_types(snowflake_session):
         assert _max_diff_agg(df, column, "NUM") is None, column
 
 
-def _mock_agg_results(results):
-    """Return a mock ``agg`` that yields each result in turn, recording arity."""
-    calls = []
-
-    def agg(*exprs):
-        calls.append(len(exprs))
-        result = results[len(calls) - 1]
-        frame = mock.MagicMock()
-        if isinstance(result, Exception):
-            frame.collect.side_effect = result
-        else:
-            frame.collect.return_value = [result]
-        return frame
-
-    return agg, calls
-
-
 def test_all_match_columns_expr(snowflake_session):
     """Balanced AND agrees with filtering on every match column."""
     for n in (1, 2, 3, 65):
@@ -2915,31 +2900,52 @@ def test_all_match_columns_expr(snowflake_session):
         assert matched.count() == expected.count() == 1
 
 
-def test_collect_column_stats_falls_back_per_column():
+def test_collect_column_stats_falls_back_per_column(snowflake_session):
     """A failing max diff is isolated instead of aborting every column stat."""
-    compare = SnowflakeCompare.__new__(SnowflakeCompare)
-    agg, calls = _mock_agg_results(
-        [
-            SnowparkSQLException("bad cast"),
-            (5, 3, None, 1, None),
-            (0.5,),
-            SnowparkSQLException("bad cast"),
-        ]
+    df = snowflake_session.createDataFrame([(1, 1.0, 2.0)], ["id", "a", "b"])
+    compare = SnowflakeCompare(snowflake_session, df, df, "id")
+    # count, a match stand-in, bad max_diff, b match stand-in, bad max_diff
+    bad_max = max_(col("__DATACOMPY_MISSING_COLUMN__"))
+    stats = compare._collect_column_stats(
+        [count(lit(1)), sum_(lit(3)), bad_max, sum_(lit(1)), bad_max],
+        [2, 4],
     )
-    compare.intersect_rows = mock.MagicMock()
-    compare.intersect_rows.agg.side_effect = agg
-
-    stats = compare._collect_column_stats([lit(i) for i in range(5)], [2, 4])
-
-    assert stats == [5, 3, 0.5, 1, None]
-    assert calls == [5, 5, 1, 1]
+    assert stats == [1, 3, None, 1, None]
 
 
-def test_collect_column_stats_reraises_without_max_diff():
-    compare = SnowflakeCompare.__new__(SnowflakeCompare)
-    agg, _ = _mock_agg_results([SnowparkSQLException("boom")])
-    compare.intersect_rows = mock.MagicMock()
-    compare.intersect_rows.agg.side_effect = agg
+def test_intersect_compare_match_columns_falls_back_per_column(snowflake_session):
+    """A match expr Snowflake rejects is isolated as False; other columns still compare."""
 
-    with raises(SnowparkSQLException, match="boom"):
-        compare._collect_column_stats([lit(1), lit(2)], [])
+    class FailColumnBComparator(BaseComparator):
+        """Return an invalid column ref for B so the batched with_columns fails."""
+
+        def compare(self, dataframe, col1, col2, **kwargs):
+            if col1.rsplit("_", 1)[0] == "B":
+                return col("__DATACOMPY_MISSING_COLUMN__") == lit(True)
+            return None
+
+    df1 = snowflake_session.createDataFrame([(1, 10, 100)], ["id", "a", "b"])
+    df2 = snowflake_session.createDataFrame([(1, 10, 200)], ["id", "a", "b"])
+    compare = SnowflakeCompare(
+        snowflake_session,
+        df1,
+        df2,
+        join_columns=["id"],
+        custom_comparators=[FailColumnBComparator()],
+    )
+
+    stats = {s["column"]: s for s in compare.column_stats}
+    assert stats["A"]["match_cnt"] == 1
+    assert stats["A"]["unequal_cnt"] == 0
+    assert stats["B"]["match_cnt"] == 0
+    assert stats["B"]["unequal_cnt"] == 1
+    assert compare.count_matching_rows() == 0
+    assert "B_MATCH" in compare.intersect_rows.columns
+
+
+def test_collect_column_stats_reraises_without_max_diff(snowflake_session):
+    """Failures outside max_diff positions are not swallowed."""
+    df = snowflake_session.createDataFrame([(1, 1)], ["id", "a"])
+    compare = SnowflakeCompare(snowflake_session, df, df, "id")
+    with raises(SnowparkSQLException):
+        compare._collect_column_stats([max_(col("__DATACOMPY_MISSING_COLUMN__"))], [])

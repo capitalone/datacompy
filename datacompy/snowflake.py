@@ -617,15 +617,34 @@ class SnowflakeCompare(BaseCompare):
                     symmetric_tolerance=self.symmetric_tolerance,
                 )
             )
-        if match_names:
-            # One with_columns keeps the plan shallow; chained withColumn used
-            # to recurse past the default Python limit on wide compares.
-            self.intersect_rows = self.intersect_rows.with_columns(
-                match_names, match_exprs
-            )
-        # Cache once after the intersect plan is final (with or without match
-        # columns) so the stats aggregation does not recompute the join.
-        self.intersect_rows = self.intersect_rows.cache_result()
+        # One with_columns keeps the plan shallow; chained withColumn used to
+        # recurse past the default Python limit on wide compares. Cache once
+        # after the intersect plan is final so the stats aggregation does not
+        # recompute the join. If the batch fails at materialization, probe each
+        # expression alone against the shallow frame and replace failures with
+        # lit(False) (same as an unmatched comparator) before caching again.
+        if not match_names:
+            self.intersect_rows = self.intersect_rows.cache_result()
+        else:
+            try:
+                self.intersect_rows = self.intersect_rows.with_columns(
+                    match_names, match_exprs
+                ).cache_result()
+            except (ProgrammingError, DatabaseError, SnowparkSQLException):
+                LOG.warning(
+                    "Batched match columns failed, probing each column comparison"
+                )
+                resolved: List[Any] = []
+                for name, expr in zip(match_names, match_exprs, strict=True):
+                    try:
+                        self.intersect_rows.select(expr.alias(name)).limit(0).collect()
+                        resolved.append(expr)
+                    except (ProgrammingError, DatabaseError, SnowparkSQLException):
+                        LOG.warning(f"Match column {name} failed, defaulting to False")
+                        resolved.append(lit(False))
+                self.intersect_rows = self.intersect_rows.with_columns(
+                    match_names, resolved
+                ).cache_result()
 
         # Every per-column statistic (match count, max diff, null diff) plus the
         # row count and all-columns matching-row count is gathered in a single
