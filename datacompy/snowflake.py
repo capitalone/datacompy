@@ -509,10 +509,8 @@ class SnowflakeCompare(BaseCompare):
         df1 = df1.withColumn("merge", lit(True))
         df2 = df2.withColumn("merge", lit(True))
 
-        for c in df1.columns:
-            df1 = df1.withColumnRenamed(c, f"{c}_{self.df1_name}")
-        for c in df2.columns:
-            df2 = df2.withColumnRenamed(c, f"{c}_{self.df2_name}")
+        df1 = df1.rename({c: f"{c}_{self.df1_name}" for c in df1.columns})
+        df2 = df2.rename({c: f"{c}_{self.df2_name}" for c in df2.columns})
 
         # NULL SAFE Outer join, not possible with Snowpark Dataframe join
         df1.createOrReplaceTempView("df1")
@@ -968,9 +966,9 @@ class SnowflakeCompare(BaseCompare):
             to_return = self.df1_unq_rows[df1_cols].union_all(
                 self.df2_unq_rows[df2_cols]
             )
-            for c in self.join_columns:
-                to_return = to_return.withColumnRenamed(f"{c}_{self.df1_name}", c)
-            return to_return
+            return to_return.rename(
+                {f"{c}_{self.df1_name}": c for c in self.join_columns}
+            )
 
         match_cols = [c for c in self.intersect_rows.columns if c.endswith("_MATCH")]
         if match_cols:
@@ -1011,15 +1009,14 @@ class SnowflakeCompare(BaseCompare):
             to_return = self.df1_unq_rows[df1_cols].union_all(
                 self.df2_unq_rows[df2_cols]
             )
-            for c in self.join_columns:
-                to_return = to_return.withColumnRenamed(f"{c}_{self.df1_name}", c)
-            return to_return
+            return to_return.rename(
+                {f"{c}_{self.df1_name}": c for c in self.join_columns}
+            )
         mm_rows = self.intersect_rows.withColumn(
             "match_array", concat(*match_list)
         ).where(contains(col("match_array"), lit("false")))
 
-        for c in self.join_columns:
-            mm_rows = mm_rows.withColumnRenamed(f"{c}_{self.df1_name}", c)
+        mm_rows = mm_rows.rename({f"{c}_{self.df1_name}": c for c in self.join_columns})
 
         return mm_rows.select(self.join_columns + return_list)
 
