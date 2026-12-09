@@ -1041,6 +1041,32 @@ def test_strings_with_joins_with_ignore_case():
     assert compare.intersect_rows_match()
 
 
+@pytest.mark.parametrize("dtype", ["object", "string", "string[pyarrow]"])
+@pytest.mark.parametrize("keys", [["a ", " b"], ["a ", "a "]])
+def test_ignore_spaces_does_not_modify_input_join_columns(dtype, keys):
+    df1 = pd.DataFrame({"a": keys, "b": [1, 2]}).astype({"a": dtype})
+    df2 = pd.DataFrame({"a": [k.strip() for k in keys], "b": [1, 2]}).astype(
+        {"a": dtype}
+    )
+    df1_before = df1.copy()
+    df2_before = df2.copy()
+    compare = datacompy.PandasCompare(df1, df2, "a", ignore_spaces=True)
+    assert compare.matches()
+    assert compare.df1 is df1
+    assert compare.df2 is df2
+    pd.testing.assert_frame_equal(df1, df1_before)
+    pd.testing.assert_frame_equal(df2, df2_before)
+
+
+def test_failed_merge_leaves_no_temp_column_in_inputs():
+    df1 = pd.DataFrame({"a": [1, 1], "b": [1, 2]})
+    df2 = pd.DataFrame({"a": ["1", "1"], "b": [1, 2]})
+    with pytest.raises(ValueError):
+        datacompy.PandasCompare(df1, df2, "a")
+    assert list(df1.columns) == ["a", "b"]
+    assert list(df2.columns) == ["a", "b"]
+
+
 def test_decimal_with_joins_with_ignore_spaces():
     df1 = pd.DataFrame([{"a": 1, "b": " A"}, {"a": 2, "b": "A"}])
     df2 = pd.DataFrame([{"a": 1, "b": "A"}, {"a": 2, "b": "A "}])
@@ -1819,6 +1845,25 @@ def test_non_full_join_counts_some_matches():
             ]
         ),
     )
+
+
+def test_full_join_null_key_sample_mismatch():
+    df1 = pd.DataFrame({"a": [1, None, 3], "b": ["x", "y", "z"]})
+    df2 = pd.DataFrame({"a": [1, None], "b": ["x", "y"]})
+    compare = datacompy.PandasCompare(df1, df2, ["a", "b"])
+    assert compare.count_matching_rows() == 2
+    assert_frame_equal(
+        compare.sample_mismatch(column="a").reset_index(drop=True),
+        pd.DataFrame([3.0], columns=["a"]),
+    )
+    assert_frame_equal(
+        compare.sample_mismatch(column="b").reset_index(drop=True),
+        pd.DataFrame(["z"], columns=["b"]),
+    )
+    assert "z" in compare.report()
+    # a null key without any unique rows gives an empty sample
+    same = datacompy.PandasCompare(df2, df2.copy(), ["a", "b"])
+    assert len(same.sample_mismatch(column="a")) == 0
 
 
 def test_string_as_numeric():
@@ -2974,3 +3019,49 @@ def test_all_mismatch_column_name_ending_in_match(
     assert output[join_columns[0]].tolist() == [2]
     assert output["amt_df1"].tolist() == [2]
     assert output["amt_df2"].tolist() == [3]
+
+
+def test_symmetric_tolerance():
+    df1 = pd.DataFrame({"id": [1, 2], "value": [100.0, 1.0]})
+    df2 = pd.DataFrame({"id": [1, 2], "value": [101.005, 1.0]})
+
+    # By default the relative tolerance is scaled by df2's values, so swapping
+    # the dataframes changes the result.
+    assert datacompy.PandasCompare(df1, df2, join_columns="id", rel_tol=0.01).matches()
+    assert not datacompy.PandasCompare(
+        df2, df1, join_columns="id", rel_tol=0.01
+    ).matches()
+
+    for left, right in [(df1, df2), (df2, df1)]:
+        compare = datacompy.PandasCompare(
+            left, right, join_columns="id", rel_tol=0.01, symmetric_tolerance=True
+        )
+        assert compare.matches()
+        assert compare.all_mismatch().empty
+
+    # the symmetric rule takes the larger tolerance instead of adding them, so
+    # with both set it can be stricter than the default
+    df3 = pd.DataFrame({"id": [1], "value": [1.0]})
+    df4 = pd.DataFrame({"id": [1], "value": [1.015]})
+    tolerances = {"join_columns": "id", "abs_tol": 0.01, "rel_tol": 0.01}
+    assert datacompy.PandasCompare(df3, df4, **tolerances).matches()
+    compare = datacompy.PandasCompare(df3, df4, symmetric_tolerance=True, **tolerances)
+    assert not compare.matches()
+    assert len(compare.all_mismatch()) == 1
+
+
+def test_numeric_comparator_subclass_without_symmetric():
+    # custom comparators written against the old compare() signature must keep
+    # working when symmetric_tolerance is left off
+    from datacompy.comparator.numeric import PandasNumericComparator
+
+    class OldSignatureComparator(PandasNumericComparator):
+        def compare(self, col1, col2, rtol=1e-5, atol=1e-8):
+            return super().compare(col1, col2, rtol=rtol, atol=atol)
+
+    result = columns_equal(
+        pd.Series([1.0, 2.0]),
+        pd.Series([1.0, 2.5]),
+        comparators=[OldSignatureComparator()],
+    )
+    assert result.tolist() == [True, False]

@@ -21,6 +21,7 @@ PROC COMPARE in SAS - i.e. human-readable reporting on the difference between
 two dataframes.
 """
 
+import html
 import logging
 import unicodedata
 from abc import ABC, abstractmethod
@@ -141,6 +142,30 @@ class BaseCompare(ABC):
             if stat["column"] in sensitive:
                 stat["max_diff"] = None
                 stat["null_diff"] = None
+
+    @abstractmethod
+    def hide_sensitive_columns(self, sensitive_columns: List[str]) -> None:
+        """Mask sensitive columns in report and sample output.
+
+        Backends must mask values in ``df1_unq_rows``, ``df2_unq_rows``, and
+        ``intersect_rows``, and call :meth:`_mask_sensitive_column_stats`.
+        The unique-row frames carry the original column names, while
+        ``intersect_rows`` carries the suffixed ``{col}_{df1_name}`` and
+        ``{col}_{df2_name}`` variants, so both forms need masking.
+
+        Parameters
+        ----------
+        sensitive_columns : List[str]
+            Column names to mask. An empty list is a no-op when no columns
+            are currently hidden.
+
+        Raises
+        ------
+        ValueError
+            If any columns are already hidden. Call
+            :meth:`reveal_sensitive_columns` before hiding a different set.
+        """
+        pass
 
     @abstractmethod
     def _validate_dataframe(
@@ -280,6 +305,19 @@ class BaseCompare(ABC):
     # Concrete report-building — shared across all backends
     # ------------------------------------------------------------------
 
+    def _sample_mismatches_for_report(self, sample_count: int) -> List[Any]:
+        """Return a sample of mismatched rows for each column that has mismatches.
+
+        Backends can override this to compute all samples in one pass.
+        """
+        sample_list: List[Any] = []
+        for col in self.column_stats:
+            if col["unequal_cnt"] > 0:
+                sample_list.append(
+                    self.sample_mismatch(col["column"], sample_count, for_display=True)
+                )
+        return sample_list
+
     def build_report_data(
         self, sample_count: int = 10, column_count: int = 10
     ) -> "datacompy.report.ReportData":
@@ -360,7 +398,7 @@ class BaseCompare(ABC):
 
         # ---- mismatch stats ------------------------------------------
         stat_list: List[MismatchStat] = []
-        sample_list: List[Any] = []
+        sample_list: List[Any] = self._sample_mismatches_for_report(sample_count)
 
         for col in self.column_stats:
             if not col["all_match"]:
@@ -376,12 +414,6 @@ class BaseCompare(ABC):
                         abs_tol=col["abs_tol"],
                     )
                 )
-                if col["unequal_cnt"] > 0:
-                    sample_list.append(
-                        self.sample_mismatch(
-                            col["column"], sample_count, for_display=True
-                        )
-                    )
 
         if stat_list:
             mismatch_stats = MismatchStats(
@@ -472,8 +504,8 @@ class BaseCompare(ABC):
         Notes
         -----
         - This re-runs the full comparison to restore original values.
-        - Revealing sensitive columns when there aren't any is treated as a NOP
-          to avoid redundant computations.
+        - Revealing sensitive columns when there aren't any is treated as a
+          no-op to avoid redundant computations.
         """
         # Don't do anything if there aren't any sensitive columns
         if not self.sensitive_columns:
@@ -758,11 +790,11 @@ def report_to_html(report: str) -> str:
     Returns
     -------
     str
-        HTML with the text report inside a ``<pre>`` block.
+        HTML with the escaped text report inside a ``<pre>`` block.
     """
     return (
         "<html><head><title>DataComPy Report</title><meta charset='UTF-8'/></head>"
-        f"<body><pre>{report}</pre></body></html>"
+        f"<body><pre>{html.escape(report, quote=False)}</pre></body></html>"
     )
 
 

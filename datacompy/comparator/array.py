@@ -85,7 +85,11 @@ class PandasArrayLikeComparator(BaseComparator):
             and not any(not isinstance(item, list | np.ndarray) for item in col2)
         ):
             temp_df = pd.DataFrame({"col1": col1, "col2": col2})
-            return temp_df.apply(lambda row: _array_equal(row.col1, row.col2), axis=1)
+            equal = [
+                _array_equal(left, right)
+                for left, right in zip(temp_df["col1"], temp_df["col2"], strict=True)
+            ]
+            return pd.Series(equal, index=temp_df.index, dtype=bool)
         else:
             return None
 
@@ -102,35 +106,42 @@ def _array_equal(left: list[Any] | np.ndarray, right: list[Any] | np.ndarray) ->
 class PolarsArrayLikeComparator(BaseComparator):
     """Comparator for array-like columns in Polars."""
 
-    def compare(self, col1: pl.Series, col2: pl.Series) -> pl.Series | None:
+    def compare(
+        self,
+        col1: pl.Expr,
+        col2: pl.Expr,
+        dtype1: pl.DataType,
+        dtype2: pl.DataType,
+    ) -> pl.Expr | None:
         """
         Compare two array like columns for equality.
 
         Parameters
         ----------
-        col1 : pl.Series
-            The first Polars Series to compare.
-        col2 : pl.Series
-            The second Polars Series to compare.
+        col1 : pl.Expr
+            The first Polars column to compare.
+        col2 : pl.Expr
+            The second Polars column to compare.
+        dtype1 : pl.DataType
+            The data type of the first column.
+        dtype2 : pl.DataType
+            The data type of the second column.
 
         Returns
         -------
-        pl.Series
-            A Polars Series of booleans indicating whether the values in `col1` and `col2`
+        pl.Expr
+            A Polars column of booleans indicating whether the values in `col1` and `col2`
             are equal.
         None
             if the columns are not comparable.
         """
-        if col1.shape != col2.shape:
-            return None
-
         if (
-            str(col1.dtype.base_type()) in POLARS_ARRAY_TYPE
-            and str(col2.dtype.base_type()) in POLARS_ARRAY_TYPE
+            str(dtype1.base_type()) in POLARS_ARRAY_TYPE
+            and str(dtype2.base_type()) in POLARS_ARRAY_TYPE
         ):
             # For Polars list comparison, we can use the eq_missing operator
             # which handles null values correctly
-            return pl.Series(col1.eq_missing(col2))
+            return col1.eq_missing(col2)
         else:
             return None
 
