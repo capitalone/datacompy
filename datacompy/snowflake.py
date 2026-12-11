@@ -1173,6 +1173,25 @@ def columns_equal(
     return col(col_1).isNull() & col(col_2).isNull()
 
 
+def _all_match_columns_expr(match_columns: List[str]) -> "sp.Column":
+    """Return a boolean column that is True when every match column is True.
+
+    Builds a balanced ``&`` tree instead of ``reduce(and_, ...)``. A left-nested
+    tree is ``O(n)`` deep and can exceed Python's recursion limit when Snowpark
+    analyzes wide compares; a balanced tree is only ``O(log n)`` deep.
+    """
+    conds: List[sp.Column] = [col(c) == True for c in match_columns]  # noqa: E712
+    while len(conds) > 1:
+        next_level: List[sp.Column] = []
+        for i in range(0, len(conds), 2):
+            if i + 1 < len(conds):
+                next_level.append(conds[i] & conds[i + 1])
+            else:
+                next_level.append(conds[i])
+        conds = next_level
+    return conds[0]
+
+
 def get_merged_columns(
     original_df: "sp.DataFrame", merged_df: "sp.DataFrame", suffix: str
 ) -> List[str]:
