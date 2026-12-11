@@ -1833,6 +1833,33 @@ def test_categorical_column():
     assert compare.intersect_rows["bar_match"].all()
 
 
+def test_enum_column():
+    enum_abc = pl.Enum(["A", "B", "C"])
+    df1 = pl.DataFrame(
+        {"id": [1, 2, 3], "status": ["A", "B", None]},
+        schema={"id": pl.Int64, "status": enum_abc},
+    )
+    df2 = df1.clone()
+
+    compare = PolarsCompare(df1, df2, join_columns=["id"])
+    assert compare.matches()
+    assert compare.intersect_rows["status_match"].all()
+
+    df3 = pl.DataFrame(
+        {"id": [1, 2, 3], "status": ["B", "B", None]},
+        schema={"id": pl.Int64, "status": pl.Enum(["C", "B"])},
+    )
+    mismatch_compare = PolarsCompare(df1, df3, join_columns=["id"])
+    assert not mismatch_compare.matches()
+    assert mismatch_compare.intersect_rows["status_match"].to_list() == [
+        False,
+        True,
+        True,
+    ]
+    assert mismatch_compare.sample_mismatch("status")["id"].to_list() == [1]
+    assert mismatch_compare.all_mismatch()["id"].to_list() == [1]
+
+
 def test_string_as_numeric():
     df = pl.DataFrame(
         {
