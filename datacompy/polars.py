@@ -387,7 +387,7 @@ class PolarsCompare(BaseCompare):
             # duplicates again on the normalized keys.
             if not self._any_dupes:
                 self._any_dupes = any(
-                    len(df.unique(subset=self.join_columns)) < len(df)
+                    df.select(self.join_columns).is_duplicated().any()
                     for df in (df1, df2)
                 )
 
