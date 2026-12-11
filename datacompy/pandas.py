@@ -24,6 +24,7 @@ two dataframes.
 import logging
 from typing import Any, Dict, List, cast
 
+import numpy as np
 import pandas as pd
 from ordered_set import OrderedSet
 
@@ -170,6 +171,7 @@ class PandasCompare(BaseCompare):
         self.df1_unq_rows: pd.DataFrame
         self.df2_unq_rows: pd.DataFrame
         self.intersect_rows: pd.DataFrame
+        self._matching_rows_count = 0
         self.column_stats: List[ColumnStat] = []
         self._compare(ignore_spaces=ignore_spaces, ignore_case=ignore_case)
 
@@ -344,50 +346,56 @@ class PandasCompare(BaseCompare):
 
         If ``on_index`` is True, this will join on index values, otherwise it
         will join on the ``join_columns``.
+
+        Notes
+        -----
+        The caller's frames are not modified. The normalized join keys and the
+        temporary duplicate/order columns go on shallow copies. ``deep=False`` is
+        enough because only whole columns are assigned to the copies; an in-place
+        write to a shared array would leak back on pandas 2.x, where copy-on-write
+        is not the default.
         """
         params: Dict[str, Any]
         index_column: str
+        df1 = self.df1.copy(deep=False)
+        df2 = self.df2.copy(deep=False)
         LOG.debug("Outer joining")
         # Skip normalization for empty frames: str.strip() on an empty
         # Arrow-backed column drops its chunks to zero, which causes pandas
         # merge to call pa.chunked_array([]) and raise ArrowInvalid when
         # multiple join columns are present. See issue #514.
-        if len(self.df1) > 0 or len(self.df2) > 0:
+        if len(df1) > 0 or len(df2) > 0:
             for column in self.join_columns:
-                self.df1[column] = pandas_normalize_string_column(
-                    self.df1[column], ignore_spaces=ignore_spaces, ignore_case=False
+                df1[column] = pandas_normalize_string_column(
+                    df1[column], ignore_spaces=ignore_spaces, ignore_case=False
                 )
-                self.df2[column] = pandas_normalize_string_column(
-                    self.df2[column], ignore_spaces=ignore_spaces, ignore_case=False
+                df2[column] = pandas_normalize_string_column(
+                    df2[column], ignore_spaces=ignore_spaces, ignore_case=False
                 )
 
         # Stripping spaces can make distinct join keys equal, so look for
         # duplicates again on the normalized keys.
         if ignore_spaces and not self.on_index and not self._any_dupes:
             self._any_dupes = bool(
-                self.df1.duplicated(subset=self.join_columns).any()
-                or self.df2.duplicated(subset=self.join_columns).any()
+                df1.duplicated(subset=self.join_columns).any()
+                or df2.duplicated(subset=self.join_columns).any()
             )
 
         if self._any_dupes:
             LOG.debug("Duplicate rows found, deduping by order of remaining fields")
             # Bring index into a column
             if self.on_index:
-                index_column = temp_column_name(self.df1, self.df2)
-                self.df1[index_column] = self.df1.index
-                self.df2[index_column] = self.df2.index
+                index_column = temp_column_name(df1, df2)
+                df1[index_column] = df1.index
+                df2[index_column] = df2.index
                 temp_join_columns = [index_column]
             else:
                 temp_join_columns = list(self.join_columns)
 
             # Create order column for uniqueness of match
-            order_column = temp_column_name(self.df1, self.df2)
-            self.df1[order_column] = generate_id_within_group(
-                self.df1, temp_join_columns
-            )
-            self.df2[order_column] = generate_id_within_group(
-                self.df2, temp_join_columns
-            )
+            order_column = temp_column_name(df1, df2)
+            df1[order_column] = generate_id_within_group(df1, temp_join_columns)
+            df2[order_column] = generate_id_within_group(df2, temp_join_columns)
             temp_join_columns.append(order_column)
 
             params = {"on": temp_join_columns}
@@ -396,8 +404,8 @@ class PandasCompare(BaseCompare):
         else:
             params = {"on": self.join_columns}
 
-        outer_join = self.df1.merge(
-            self.df2,
+        outer_join = df1.merge(
+            df2,
             how="outer",
             suffixes=("_" + self.df1_name, "_" + self.df2_name),
             indicator=True,
@@ -408,11 +416,7 @@ class PandasCompare(BaseCompare):
         if self._any_dupes:
             if self.on_index:
                 outer_join.set_index(keys=index_column, drop=True, inplace=True)
-                self.df1.drop(index_column, axis=1, inplace=True)
-                self.df2.drop(index_column, axis=1, inplace=True)
             outer_join.drop(labels=order_column, axis=1, inplace=True)
-            self.df1.drop(order_column, axis=1, inplace=True)
-            self.df2.drop(order_column, axis=1, inplace=True)
 
         df1_cols = get_merged_columns(self.df1, outer_join, self.df1_name)
         df2_cols = get_merged_columns(self.df2, outer_join, self.df2_name)
@@ -450,7 +454,7 @@ class PandasCompare(BaseCompare):
 
         for column in self.intersect_columns():
             if column in self.join_columns:
-                col_match = column + "_match"
+                col_match = f"{column}_match"
                 match_cnt = len(self.intersect_rows)
                 if not self.only_join_columns():
                     row_cnt = len(self.intersect_rows)
@@ -464,9 +468,9 @@ class PandasCompare(BaseCompare):
                 null_diff = 0
             else:
                 row_cnt = len(self.intersect_rows)
-                col_1 = column + "_" + self.df1_name
-                col_2 = column + "_" + self.df2_name
-                col_match = column + "_match"
+                col_1 = f"{column}_{self.df1_name}"
+                col_2 = f"{column}_{self.df2_name}"
+                col_match = f"{column}_match"
                 match_series = columns_equal(
                     col_1=self.intersect_rows[col_1],
                     col_2=self.intersect_rows[col_2],
@@ -519,9 +523,11 @@ class PandasCompare(BaseCompare):
             )
 
         if match_columns:
-            self.intersect_rows = pd.concat(
-                [self.intersect_rows, pd.DataFrame(match_columns)], axis=1
-            )
+            match_df = pd.DataFrame(match_columns)
+            self._matching_rows_count = int(match_df.all(axis=1).sum())
+            self.intersect_rows = pd.concat([self.intersect_rows, match_df], axis=1)
+        else:
+            self._matching_rows_count = len(self.intersect_rows)
 
     def all_columns_match(self) -> bool:
         """Whether the columns all match in the dataframes."""
@@ -546,11 +552,7 @@ class PandasCompare(BaseCompare):
         int
             Number of matching rows
         """
-        match_columns = []
-        for column in self.intersect_columns():
-            if column not in self.join_columns:
-                match_columns.append(column + "_match")
-        return self.intersect_rows[match_columns].all(axis=1).sum()
+        return self._matching_rows_count
 
     def intersect_rows_match(self) -> bool:
         """Check whether the intersect rows all match."""
@@ -624,47 +626,43 @@ class PandasCompare(BaseCompare):
             When the column being requested is not an intersecting column between dataframes.
         """
         if not self.only_join_columns() and column not in self.join_columns:
-            row_cnt = self.intersect_rows.shape[0]
             try:
-                col_match = self.intersect_rows[column + "_match"]
+                col_match = self.intersect_rows[f"{column}_match"]
             except KeyError:
                 LOG.error(
                     f"Column: {column} is not an intersecting column. No mismatches can be generated."
                 )
                 return None
-            match_cnt = col_match.sum()
-            sample_count = min(sample_count, row_cnt - match_cnt)
-            sample = self.intersect_rows[~col_match].sample(sample_count)
-            return_cols = [
-                *self.join_columns,
-                column + "_" + self.df1_name,
-                column + "_" + self.df2_name,
-            ]
-            to_return = sample[return_cols]
-            if for_display:
-                to_return.columns = pd.Index(
-                    [
-                        *self.join_columns,
-                        column + " (" + self.df1_name + ")",
-                        column + " (" + self.df2_name + ")",
-                    ]
-                )
-            return to_return
-        else:
-            row_cnt = (
-                len(self.intersect_rows)
-                + len(self.df1_unq_rows)
-                + len(self.df2_unq_rows)
+
+            # Index-first sample: avoid materializing all mismatch rows on a wide frame.
+            mismatch_idx = np.flatnonzero(~col_match.to_numpy(dtype=bool, copy=False))
+            sample_count = min(sample_count, mismatch_idx.size)
+            chosen = np.random.default_rng().choice(
+                mismatch_idx, size=sample_count, replace=False
             )
-            match_cnt = len(self.intersect_rows)
-            sample_count = min(sample_count, row_cnt - match_cnt)
-            sample = pd.concat(
-                [self.df1_unq_rows[[column]], self.df2_unq_rows[[column]]]
-            ).sample(sample_count)
-            to_return = sample
+            mismatch_cols = [
+                *self.join_columns,
+                f"{column}_{self.df1_name}",
+                f"{column}_{self.df2_name}",
+            ]
+            mismatch_cols_pos = [
+                self.intersect_rows.columns.get_loc(col) for col in mismatch_cols
+            ]
+            mismatch_df = self.intersect_rows.iloc[chosen, mismatch_cols_pos]
             if for_display:
-                to_return.columns = pd.Index([column])
-            return to_return
+                mismatch_df = mismatch_df.rename(
+                    columns={
+                        f"{column}_{self.df1_name}": f"{column} ({self.df1_name})",
+                        f"{column}_{self.df2_name}": f"{column} ({self.df2_name})",
+                    }
+                )
+            return mismatch_df
+
+        mismatch_df = pd.concat(
+            [self.df1_unq_rows[[column]], self.df2_unq_rows[[column]]]
+        )
+        sample_count = min(sample_count, mismatch_df.shape[0])
+        return mismatch_df.sample(sample_count)
 
     def all_mismatch(self, ignore_matching_cols: bool = False) -> pd.DataFrame:
         """Get all rows with any columns that have a mismatch.

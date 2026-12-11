@@ -36,7 +36,7 @@ dependencies = [
   "jinja2>=3",
   "numpy>=1.26.4,<2.6",
   "ordered-set>=4.0.2,<=4.1",
-  "pandas>=2.2,<=3.1.1",
+  "pandas>=2.2,<=3.1.2",
   "polars[pandas]>=0.20.4,<=2.2",
 ]
 optional-dependencies.build = [ "build", "twine", "wheel" ]
