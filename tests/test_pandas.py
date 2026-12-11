@@ -613,6 +613,39 @@ def test_different_lengths_fall_through_to_false():
     assert result.index.tolist() == [0, 1]
 
 
+def test_columns_equal_without_matching_comparator_is_null_safe():
+    """Unclaimed pairs fall through to both-null-True rather than all-False."""
+
+    class NeverMatches(BaseComparator):
+        def compare(self, *args, **kwargs):
+            return None
+
+    # Force the fallback with a comparator that declines every pair.
+    col_1 = pd.Series([1, None])
+    col_2 = pd.Series([2, None])
+
+    assert columns_equal(col_1, col_2, comparators=[NeverMatches()]).tolist() == [
+        False,
+        True,
+    ]
+
+
+def test_columns_equal_fallback_unequal_lengths_with_nulls():
+    """Unequal lengths still return a boolean Series; the unpaired row is False."""
+
+    class NeverMatches(BaseComparator):
+        def compare(self, *args, **kwargs):
+            return None
+
+    col_1 = pd.Series([None, None])
+    col_2 = pd.Series([None])
+
+    result = columns_equal(col_1, col_2, comparators=[NeverMatches()])
+
+    assert result.tolist() == [True, False]
+    assert result.index.tolist() == [0, 1]
+
+
 def test_caller_series_is_not_mutated():
     """Alignment must not rewrite the index of the caller's column."""
     col_1 = pd.Series([True, True], index=ALIGNMENT_LEFT_LABELS)

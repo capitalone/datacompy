@@ -917,6 +917,8 @@ def columns_equal(
             )
             return compare
 
+    # No comparator claimed the pair. Fallback to two nulls compare equal,
+    # everything else is a mismatch.
     return col_1.is_null() & col_2.is_null()
 
 
