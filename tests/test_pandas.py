@@ -1074,6 +1074,22 @@ def test_strings_with_joins_with_ignore_case():
     assert compare.intersect_rows_match()
 
 
+@pytest.mark.parametrize(
+    "keys2",
+    [["hi", "hi"], ["hi", " hi"]],
+)
+def test_strings_with_joins_with_ignore_spaces_duplicate_keys(keys2):
+    # "hi" and "hi " are the same key once spaces are stripped
+    df1 = pd.DataFrame([{"a": "hi", "b": 1}, {"a": "hi ", "b": 2}])
+    df2 = pd.DataFrame([{"a": keys2[0], "b": 1}, {"a": keys2[1], "b": 2}])
+    compare = datacompy.PandasCompare(df1, df2, "a", ignore_spaces=True)
+    assert compare._any_dupes
+    assert len(compare.intersect_rows) == 2
+    assert len(compare.df1_unq_rows) == 0
+    assert len(compare.df2_unq_rows) == 0
+    assert compare.matches()
+
+
 @pytest.mark.parametrize("dtype", ["object", "string", "string[pyarrow]"])
 @pytest.mark.parametrize("keys", [["a ", " b"], ["a ", "a "]])
 def test_ignore_spaces_does_not_modify_input_join_columns(dtype, keys):
