@@ -839,7 +839,7 @@ def columns_equal(
 
     # No comparator claimed the pair. Fallback to two nulls compare equal,
     # everything else is a mismatch.
-    return pd.Series(col_1.isnull() & col_2.isnull(), index=col_1.index).fillna(False)
+    return pd.Series(col_1.isnull() & col_2.isnull(), index=col_1.index)
 
 
 def get_merged_columns(

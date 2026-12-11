@@ -620,8 +620,7 @@ def test_columns_equal_without_matching_comparator_is_null_safe():
         def compare(self, *args, **kwargs):
             return None
 
-    # Boolean-vs-date is claimed by PandasBooleanComparator, so force the
-    # fallback with a comparator list that declines every pair.
+    # Force the fallback with a comparator that declines every pair.
     col_1 = pd.Series([1, None])
     col_2 = pd.Series([2, None])
 
@@ -632,7 +631,7 @@ def test_columns_equal_without_matching_comparator_is_null_safe():
 
 
 def test_columns_equal_fallback_unequal_lengths_with_nulls():
-    """Length mismatch can leave alignment holes; fillna keeps a boolean Series."""
+    """Unequal lengths still return a boolean Series; the unpaired row is False."""
 
     class NeverMatches(BaseComparator):
         def compare(self, *args, **kwargs):
