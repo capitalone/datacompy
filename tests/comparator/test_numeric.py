@@ -374,3 +374,50 @@ def test_pandas_numeric_comparator_large_integers_uint64():
     col2 = pd.Series([2**64 - 3, 5], dtype="UInt64")
     result = comparator.compare(col1, col2, rtol=0, atol=0)
     assert result.tolist() == [False, True]
+
+
+def test_pandas_numeric_comparator_high_precision_decimals_exact():
+    # Float64 cannot tell these apart, so zero tolerance must compare exactly
+    comparator = PandasNumericComparator()
+    col1 = pd.Series(
+        [Decimal("1.00000000000000000001"), Decimal("2.5"), None, Decimal("1.0")]
+    )
+    col2 = pd.Series([Decimal("1.00000000000000000002"), Decimal("2.50"), None, None])
+    result = comparator.compare(col1, col2, rtol=0, atol=0)
+    assert result.tolist() == [False, True, True, False]
+
+
+def test_pandas_numeric_comparator_high_precision_arrow_decimals_exact():
+    pa = pytest.importorskip("pyarrow")
+    comparator = PandasNumericComparator()
+    dtype = pd.ArrowDtype(pa.decimal128(38, 20))
+    col1 = pd.Series(
+        [Decimal("1.00000000000000000001"), Decimal("2.5"), None], dtype=dtype
+    )
+    col2 = pd.Series(
+        [Decimal("1.00000000000000000002"), Decimal("2.5"), None], dtype=dtype
+    )
+    result = comparator.compare(col1, col2, rtol=0, atol=0)
+    assert result.tolist() == [False, True, True]
+
+
+def test_pandas_numeric_comparator_high_precision_decimals_with_tolerance():
+    # with a tolerance set, decimals are still compared approximately
+    comparator = PandasNumericComparator()
+    col1 = pd.Series([Decimal("1.00000000000000000001")])
+    col2 = pd.Series([Decimal("1.00000000000000000002")])
+    result = comparator.compare(col1, col2, rtol=1e-5, atol=0)
+    assert result.tolist() == [True]
+
+
+def test_pandas_numeric_comparator_signaling_nan_decimal():
+    # comparing Decimal("sNaN") raises decimal.InvalidOperation, which must not
+    # escape the exact comparison
+    comparator = PandasNumericComparator()
+    result = comparator.compare(
+        pd.Series([Decimal("sNaN"), Decimal("1.0")]),
+        pd.Series([Decimal("1.0"), Decimal("1.0")]),
+        rtol=0,
+        atol=0,
+    )
+    assert len(result) == 2
