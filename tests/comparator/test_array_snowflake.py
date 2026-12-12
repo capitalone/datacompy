@@ -20,6 +20,8 @@ pytest.importorskip("snowflake.snowpark")
 import snowflake.snowpark as sf
 from datacompy.comparator.array import SnowflakeArrayLikeComparator
 
+pytestmark = pytest.mark.snowflake
+
 
 def test_snowflake_compare_equal_arrays(snowflake_session):
     # Setup

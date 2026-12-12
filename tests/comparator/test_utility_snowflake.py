@@ -24,6 +24,8 @@ pytest.importorskip("snowflake.snowpark")
 import snowflake.snowpark.types as spt
 from datacompy.comparator.utility import get_snowflake_column_dtypes
 
+pytestmark = pytest.mark.snowflake
+
 
 def test_get_snowflake_column_dtypes(snowflake_session):
     schema = spt.StructType(

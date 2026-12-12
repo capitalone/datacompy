@@ -13,7 +13,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Testing configuration file, currently used for generating a Snowpark local session for testing."""
+"""Shared pytest fixtures.
+
+Snowflake session fixtures build a live Snowpark session when the opt-in
+``snowflake`` marker suite is selected. Session-backed tests are deselected by
+default; see ``pytest.ini``.
+"""
 
 import os
 
@@ -24,36 +29,37 @@ try:
 except ModuleNotFoundError:
     Session = None  # type: ignore
 
-CONNECTION_PARAMETERS = {
-    "account": os.environ.get("SF_ACCOUNT"),
-    "user": os.environ.get("SF_UID"),
-    "warehouse": os.environ.get("SF_WAREHOUSE"),
-    "database": os.environ.get("SF_DATABASE"),
-    "schema": os.environ.get("SF_SCHEMA"),
-    "authenticator": "externalbrowser",
+REQUIRED_SNOWFLAKE_ENV = ("SF_ACCOUNT", "SF_UID")
+OPTIONAL_SNOWFLAKE_ENV = {
+    "warehouse": "SF_WAREHOUSE",
+    "database": "SF_DATABASE",
+    "schema": "SF_SCHEMA",
 }
 
 
+def _snowflake_connection_parameters() -> dict[str, str]:
+    missing = [name for name in REQUIRED_SNOWFLAKE_ENV if not os.environ.get(name)]
+    if missing:
+        pytest.skip(
+            "live Snowflake session requires "
+            + ", ".join(REQUIRED_SNOWFLAKE_ENV)
+            + f"; missing: {', '.join(missing)}"
+        )
+
+    params: dict[str, str] = {
+        "account": os.environ["SF_ACCOUNT"],
+        "user": os.environ["SF_UID"],
+        "authenticator": "externalbrowser",
+    }
+    for key, env_name in OPTIONAL_SNOWFLAKE_ENV.items():
+        value = os.environ.get(env_name)
+        if value:
+            params[key] = value
+    return params
+
+
 @pytest.fixture(scope="module")
-def snowflake_session(request) -> Session:  # type: ignore
-    if request.config.getoption("--snowflake-session") == "local":
-        return Session.builder.config("local_testing", True).create()
-    else:
-        return Session.builder.configs(CONNECTION_PARAMETERS).create()
-
-
-@pytest.fixture
-def requires_live_snowflake_session(request) -> None:  # type: ignore
-    """Skip a test whose behaviour Snowpark's local testing mode cannot reproduce.
-
-    Local testing mode is an emulator, not Snowflake. Two limitations matter
-    here: ``eqNullSafe`` returns ``True`` for every row, and high-precision
-    decimals are truncated when a DataFrame is created. Tests that depend on
-    either need a real session to mean anything.
-    """
-    if request.config.getoption("--snowflake-session") == "local":
-        pytest.skip("requires a live Snowflake session, not local testing mode")
-
-
-def pytest_addoption(parser):
-    parser.addoption("--snowflake-session", action="store", default="integration")
+def snowflake_session() -> Session:  # type: ignore
+    if Session is None:
+        pytest.skip("snowflake.snowpark is not installed")
+    return Session.builder.configs(_snowflake_connection_parameters()).create()
