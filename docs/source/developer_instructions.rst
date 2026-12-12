@@ -152,8 +152,8 @@ environment variables are required:
 - ``SF_ACCOUNT``: your Snowflake account
 - ``SF_UID``: your Snowflake username
 
-These are optional; when unset, Snowflake can infer defaults from the
-account and user:
+These are optional. If omitted, any defaults configured on the Snowflake
+user (``DEFAULT_WAREHOUSE`` / ``DEFAULT_NAMESPACE``) apply:
 
 - ``SF_WAREHOUSE``: the warehouse to use
 - ``SF_DATABASE``: a database you have access to
