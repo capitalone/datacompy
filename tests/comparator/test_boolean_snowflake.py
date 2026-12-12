@@ -46,8 +46,8 @@ def test_snowflake_boolean_comparator_exact_match(snowflake_session):
     df = snowflake_session.createDataFrame(
         [(True, True), (False, False)], schema=BOOLEAN_SCHEMA
     )
-    result = comparator.compare(
-        dataframe=df, col1="col1", col2="col2", col_match="col_match"
+    result = df.withColumn(
+        "col_match", comparator.compare(dataframe=df, col1="col1", col2="col2")
     )
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=True),
@@ -60,8 +60,8 @@ def test_snowflake_boolean_comparator_mismatch(snowflake_session):
     df = snowflake_session.createDataFrame(
         [(True, False), (False, True)], schema=BOOLEAN_SCHEMA
     )
-    result = comparator.compare(
-        dataframe=df, col1="col1", col2="col2", col_match="col_match"
+    result = df.withColumn(
+        "col_match", comparator.compare(dataframe=df, col1="col1", col2="col2")
     )
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=False),
@@ -69,9 +69,8 @@ def test_snowflake_boolean_comparator_mismatch(snowflake_session):
     ]
 
 
-def test_snowflake_boolean_comparator_null_handling(
-    snowflake_session, requires_live_snowflake_session
-):
+@pytest.mark.usefixtures("requires_live_snowflake_session")
+def test_snowflake_boolean_comparator_null_handling(snowflake_session):
     """Two nulls are equal; a null against a value is not.
 
     Local testing mode returns ``True`` for every ``eqNullSafe`` row, so this
@@ -82,8 +81,8 @@ def test_snowflake_boolean_comparator_null_handling(
         [(None, None), (None, False), (True, None), (True, True)],
         schema=BOOLEAN_SCHEMA,
     )
-    result = comparator.compare(
-        dataframe=df, col1="col1", col2="col2", col_match="col_match"
+    result = df.withColumn(
+        "col_match", comparator.compare(dataframe=df, col1="col1", col2="col2")
     )
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=True),
@@ -98,8 +97,8 @@ def test_snowflake_boolean_comparator_all_null(snowflake_session):
     df = snowflake_session.createDataFrame(
         [(None, None), (None, None)], schema=BOOLEAN_SCHEMA
     )
-    result = comparator.compare(
-        dataframe=df, col1="col1", col2="col2", col_match="col_match"
+    result = df.withColumn(
+        "col_match", comparator.compare(dataframe=df, col1="col1", col2="col2")
     )
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=True),
@@ -110,12 +109,7 @@ def test_snowflake_boolean_comparator_all_null(snowflake_session):
 def test_snowflake_boolean_comparator_ignores_non_boolean(snowflake_session):
     comparator = SnowflakeBooleanComparator()
     df = snowflake_session.createDataFrame([(1, 2)], ["col1", "col2"])
-    assert (
-        comparator.compare(
-            dataframe=df, col1="col1", col2="col2", col_match="col_match"
-        )
-        is None
-    )
+    assert comparator.compare(dataframe=df, col1="col1", col2="col2") is None
 
 
 BOOLEAN_NUMERIC_SCHEMA = StructType(
@@ -145,21 +139,17 @@ def test_snowflake_boolean_comparator_against_numeric(snowflake_session):
         sf.Row(COL_MATCH=True),
     ]
 
-    forward = comparator.compare(
-        dataframe=snowflake_session.createDataFrame(
-            rows, schema=BOOLEAN_NUMERIC_SCHEMA
-        ),
-        col1="col1",
-        col2="col2",
-        col_match="col_match",
+    forward_df = snowflake_session.createDataFrame(rows, schema=BOOLEAN_NUMERIC_SCHEMA)
+    reverse_df = snowflake_session.createDataFrame(
+        [(n, b) for b, n in rows], schema=NUMERIC_BOOLEAN_SCHEMA
     )
-    reverse = comparator.compare(
-        dataframe=snowflake_session.createDataFrame(
-            [(n, b) for b, n in rows], schema=NUMERIC_BOOLEAN_SCHEMA
-        ),
-        col1="col1",
-        col2="col2",
-        col_match="col_match",
+    forward = forward_df.withColumn(
+        "col_match",
+        comparator.compare(dataframe=forward_df, col1="col1", col2="col2"),
+    )
+    reverse = reverse_df.withColumn(
+        "col_match",
+        comparator.compare(dataframe=reverse_df, col1="col1", col2="col2"),
     )
 
     assert forward.select(["col_match"]).collect() == expected
@@ -172,8 +162,8 @@ def test_snowflake_boolean_comparator_numeric_null_handling(snowflake_session):
     df = snowflake_session.createDataFrame(
         [(None, 1), (True, None), (None, None)], schema=BOOLEAN_NUMERIC_SCHEMA
     )
-    result = comparator.compare(
-        dataframe=df, col1="col1", col2="col2", col_match="col_match"
+    result = df.withColumn(
+        "col_match", comparator.compare(dataframe=df, col1="col1", col2="col2")
     )
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=False),
@@ -182,9 +172,8 @@ def test_snowflake_boolean_comparator_numeric_null_handling(snowflake_session):
     ]
 
 
-def test_snowflake_boolean_comparator_decimal_preserves_precision(
-    snowflake_session, requires_live_snowflake_session
-):
+@pytest.mark.usefixtures("requires_live_snowflake_session")
+def test_snowflake_boolean_comparator_decimal_preserves_precision(snowflake_session):
     """A decimal just past double precision must not be rounded into a match.
 
     Local testing mode truncates ``1.000000000000000001`` to ``1`` when the
@@ -205,8 +194,8 @@ def test_snowflake_boolean_comparator_decimal_preserves_precision(
             ]
         ),
     )
-    result = comparator.compare(
-        dataframe=df, col1="col1", col2="col2", col_match="col_match"
+    result = df.withColumn(
+        "col_match", comparator.compare(dataframe=df, col1="col1", col2="col2")
     )
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=False),
@@ -221,7 +210,7 @@ def test_snowflake_columns_equal_dispatches_boolean_against_numeric(snowflake_se
     df = snowflake_session.createDataFrame(
         [(True, 1), (True, 2), (False, 0)], schema=BOOLEAN_NUMERIC_SCHEMA
     )
-    result = columns_equal(df, "col1", "col2", "col_match")
+    result = df.withColumn("col_match", columns_equal(df, "col1", "col2"))
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=True),
         sf.Row(COL_MATCH=False),
@@ -239,12 +228,7 @@ def test_snowflake_boolean_comparator_declines_boolean_against_string(
             [StructField("col1", BooleanType()), StructField("col2", StringType())]
         ),
     )
-    assert (
-        comparator.compare(
-            dataframe=df, col1="col1", col2="col2", col_match="col_match"
-        )
-        is None
-    )
+    assert comparator.compare(dataframe=df, col1="col1", col2="col2") is None
 
 
 def test_snowflake_columns_equal_dispatches_to_boolean_comparator(snowflake_session):
@@ -252,7 +236,7 @@ def test_snowflake_columns_equal_dispatches_to_boolean_comparator(snowflake_sess
     df = snowflake_session.createDataFrame(
         [(True, True), (True, False), (None, None)], schema=BOOLEAN_SCHEMA
     )
-    result = columns_equal(df, "col1", "col2", "col_match")
+    result = df.withColumn("col_match", columns_equal(df, "col1", "col2"))
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=True),
         sf.Row(COL_MATCH=False),

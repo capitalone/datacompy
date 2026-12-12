@@ -185,8 +185,8 @@ class SnowflakeArrayLikeComparator(BaseComparator):
     """Comparator for array-like columns in Snowflake."""
 
     def compare(
-        self, dataframe: "sp.DataFrame", col1: str, col2: str, col_match: str
-    ) -> "sp.DataFrame | None":
+        self, dataframe: "sp.DataFrame", col1: str, col2: str
+    ) -> "sp.Column | None":
         """
         Compare two array like columns for equality.
 
@@ -198,24 +198,18 @@ class SnowflakeArrayLikeComparator(BaseComparator):
             The first column to look at
         col2 : str
             The second column
-        col_match : str
-            The matching column denoting if the compare was a match or not
 
         Returns
         -------
-        snowflake.snowpark.DataFrame
-            A PySpark DataFrame with an additional column (`col_match`) containing
-            boolean values indicating whether the values in `col1` and `col2` are
-            equal.
+        snowflake.snowpark.Column
+            Boolean column indicating whether the values in ``col1`` and
+            ``col2`` are equal.
         None
             if the columns are not comparable.
         """
         base_dtype, compare_dtype = get_snowflake_column_dtypes(dataframe, col1, col2)
         if base_dtype.startswith("array") and compare_dtype.startswith("array"):
             when_clause = spf.col(col1).eqNullSafe(spf.col(col2))
-            return dataframe.withColumn(
-                col_match,
-                spf.when(when_clause, spf.lit(True)).otherwise(spf.lit(False)),
-            )
+            return spf.when(when_clause, spf.lit(True)).otherwise(spf.lit(False))
         else:
             return None
