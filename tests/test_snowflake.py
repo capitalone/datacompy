@@ -65,6 +65,8 @@ from snowflake.snowpark.types import (
     StructType,
 )
 
+pytestmark = pytest.mark.snowflake
+
 pd.DataFrame.iteritems = pd.DataFrame.items  # Pandas 2+ compatability
 
 
@@ -2800,7 +2802,6 @@ def test_sample_mismatch_for_display_and_join_column(snowflake_session):
     assert len(compare.sample_mismatch("ID", sample_count=1).toPandas()) == 1
 
 
-@pytest.mark.usefixtures("requires_live_snowflake_session")
 def test_sample_mismatches_for_report_matches_sample_mismatch(snowflake_session):
     """Concurrent report samples match the per-column sample_mismatch path."""
     df1 = snowflake_session.createDataFrame(

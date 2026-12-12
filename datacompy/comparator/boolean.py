@@ -347,11 +347,8 @@ class SnowflakeBooleanComparator(BaseComparator):
 
         Notes
         -----
-        Both paths are verified against a live Snowflake session. Snowpark's
-        local testing mode does not fully reproduce them: its ``eqNullSafe``
-        returns ``True`` for every row, and it truncates high-precision decimals
-        when a DataFrame is created, so a local run cannot confirm the null or
-        precision semantics asserted in the tests.
+        Both paths are verified against a live Snowflake session (the opt-in
+        ``snowflake`` pytest marker suite).
 
         Snowflake implicitly converts between BOOLEAN and NUMBER, and the
         direction of that conversion would decide whether ``2`` matches

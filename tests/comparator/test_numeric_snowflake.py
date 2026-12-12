@@ -20,6 +20,8 @@ pytest.importorskip("snowflake.snowpark")
 import snowflake.snowpark as sf
 from datacompy.comparator.numeric import SnowflakeNumericComparator
 
+pytestmark = pytest.mark.snowflake
+
 # tests for SnowflakeNumericComparator
 
 

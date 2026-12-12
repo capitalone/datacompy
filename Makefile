@@ -1,17 +1,17 @@
 PYTEST ?= python -m pytest
 TESTS ?= tests
-# Extra pytest args injected into every test target. `test-*-no-snowflake`
-# targets set this to deselect the Snowflake suites, which need a live
-# Snowflake session. GNU make applies a target-specific variable to the
-# target's prerequisites too, which is what lets the aggregate targets reuse
-# the individual ones.
+# Extra pytest args injected into every test target. GNU make applies a
+# target-specific variable to the target's prerequisites too, which is what
+# lets the aggregate targets reuse the individual ones.
 PYTEST_ARGS ?=
 
 .PHONY: sphinx ghpages \
 	test test-ansi test-connect test-connect-regression \
-	test-cov test-all test-all-no-snowflake test-no-snowflake
+	test-snowflake test-cov test-all
 
-# Default suite: classic Spark session, ANSI mode off.
+# Default suite: classic Spark session, ANSI mode off. Session-backed
+# Snowflake tests are deselected by addopts (pytest.ini); CLI Snowflake stubs
+# still run.
 test:
 	$(PYTEST) $(PYTEST_ARGS) $(TESTS)
 
@@ -31,24 +31,17 @@ test-connect:
 test-connect-regression:
 	$(PYTEST) -m spark_connect $(PYTEST_ARGS) $(TESTS)/test_spark_connect.py
 
+# Live Snowflake suite. Deselected by default; needs SF_ACCOUNT and SF_UID.
+test-snowflake:
+	$(PYTEST) -m snowflake $(PYTEST_ARGS) $(TESTS)
+
 test-cov:
 	$(PYTEST) $(PYTEST_ARGS) --cov=datacompy --cov-report=term-missing $(TESTS)
 
-# Everything. Needs Java 17, pyspark[connect], and a live Snowflake session.
+# Everything except the opt-in live Snowflake suite. Needs Java 17 and
+# pyspark[connect]. Run `make test-snowflake` separately when validating
+# SnowflakeCompare against a live session.
 test-all: test test-ansi test-connect test-connect-regression
-
-# Everything except the Snowflake suites, which error without a live session.
-# `--snowflake-session local` is not an alternative here: Snowpark's local
-# testing mode is an emulator and most of the Snowflake suite fails against it.
-#
-# `override` is required: a command-line assignment (`make PYTEST_ARGS=-x
-# test-no-snowflake`) beats a plain target-specific one, which would silently
-# drop the deselection and run the Snowflake suites anyway.
-test-no-snowflake: override PYTEST_ARGS += -k "not snowflake"
-test-no-snowflake: test
-
-test-all-no-snowflake: override PYTEST_ARGS += -k "not snowflake"
-test-all-no-snowflake: test-all
 
 sphinx:
 	cd docs && \
