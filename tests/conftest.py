@@ -47,6 +47,9 @@ def _snowflake_connection_parameters() -> dict[str, Any]:
     When ``SF_CONNECTION_CONFIG`` is set, that JSON object is returned as-is
     (full control over connector kwargs). Otherwise the env-based path requires
     ``SF_ACCOUNT`` and ``SF_UID`` and always uses ``externalbrowser`` SSO.
+    ``SF_WAREHOUSE``, ``SF_DATABASE``, and ``SF_SCHEMA`` are optional; if
+    omitted, any defaults configured on the Snowflake user
+    (``DEFAULT_WAREHOUSE`` / ``DEFAULT_NAMESPACE``) apply.
     """
     config_path = os.environ.get(SNOWFLAKE_CONNECTION_CONFIG_ENV)
     if config_path:
