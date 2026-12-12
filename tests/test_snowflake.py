@@ -1956,8 +1956,8 @@ def test_columns_equal_without_matching_comparator_is_null_safe(snowflake_sessio
             ]
         ),
     )
-    result = columns_equal(df, "flag", "day", "ACTUAL")
-    assert result.select("ACTUAL").toPandas()["ACTUAL"].tolist() == [False, True]
+    actual = _with_match(df, "flag", "day", "ACTUAL").toPandas()["ACTUAL"].tolist()
+    assert actual == [False, True]
 
 
 def test_custom_comparator_snowflake(snowflake_session):
