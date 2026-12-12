@@ -146,8 +146,8 @@ Opt in against a live session::
     python -m pytest -m snowflake
     make test-snowflake
 
-A live session uses external browser authentication. These environment
-variables are required:
+By default a live session uses external browser authentication. These
+environment variables are required:
 
 - ``SF_ACCOUNT``: your Snowflake account
 - ``SF_UID``: your Snowflake username
@@ -158,6 +158,14 @@ account and user:
 - ``SF_WAREHOUSE``: the warehouse to use
 - ``SF_DATABASE``: a database you have access to
 - ``SF_SCHEMA``: a schema belonging to that database
+
+For full control over the Snowpark connection parameters (password, key-pair,
+OAuth, role, and any other connector kwargs), set ``SF_CONNECTION_CONFIG`` to
+a JSON file containing a connection-parameter object. When set, that file
+replaces the env-based parameters above (same idea as the CLI's
+``--snowflake-config``)::
+
+    export SF_CONNECTION_CONFIG=~/.snowflake/connection.json
 
 
 Management of Requirements
