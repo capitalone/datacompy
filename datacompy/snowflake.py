@@ -395,9 +395,8 @@ class SnowflakeCompare(BaseCompare):
         if len(set(df.columns)) < len(df.columns):
             raise ValueError(f"{df_name} must have unique column names")
 
-        # GROUP BY treats null join keys as one group, matching drop_duplicates.
-        # Alias via temp_column_name so a join column named "COUNT" (or any
-        # fixed alias) cannot collide with the aggregate.
+        # Null join keys group together (like drop_duplicates); temp alias
+        # avoids colliding with a join column named COUNT.
         dupe_count_col = temp_column_name(df)
         if (
             df.group_by(self.join_columns)
@@ -617,12 +616,8 @@ class SnowflakeCompare(BaseCompare):
                     symmetric_tolerance=self.symmetric_tolerance,
                 )
             )
-        # One with_columns keeps the plan shallow; chained withColumn used to
-        # recurse past the default Python limit on wide compares. Cache once
-        # after the intersect plan is final so the stats aggregation does not
-        # recompute the join. If the batch fails at materialization, probe each
-        # expression alone against the shallow frame and replace failures with
-        # lit(False) (same as an unmatched comparator) before caching again.
+        # Batch match columns in one with_columns, then cache. On failure,
+        # probe each expression and replace bad ones with lit(False).
         if not match_names:
             self.intersect_rows = self.intersect_rows.cache_result()
         else:
@@ -646,10 +641,7 @@ class SnowflakeCompare(BaseCompare):
                     match_names, resolved
                 ).cache_result()
 
-        # Every per-column statistic (match count, max diff, null diff) plus the
-        # row count and all-columns matching-row count is gathered in a single
-        # aggregation, so the comparison runs one query here no matter how many
-        # columns are compared. Results are read back by position.
+        # Single aggregation for all stats; results are read back by position.
         agg_exprs = [count(lit(1))]
         stat_positions: Dict[str, Tuple[int, int | None, int]] = {}
         max_diff_positions: List[int] = []
@@ -769,12 +761,9 @@ class SnowflakeCompare(BaseCompare):
         """
 
         def run(exprs: List["sp.Column"]) -> List[Any]:
-            # The output holds only these aggregates, so the aliases cannot
-            # collide with a user column name.
             if not exprs:
                 return []
             aliased = [e.alias(f"_DATACOMPY_STAT_{i}") for i, e in enumerate(exprs)]
-            # A global aggregation always returns exactly one row.
             return list(self.intersect_rows.agg(*aliased).collect()[0])
 
         try:
@@ -1043,8 +1032,7 @@ class SnowflakeCompare(BaseCompare):
         return (df.count(), len(df.columns))
 
     def _row_count(self, df: Any, _cache: Dict[int, int] | None = None) -> int:
-        # Prefer counts captured during merge/compare when the caller passes the
-        # known result frames (report generation does this).
+        # Prefer counts already captured during merge/compare.
         if df is self.df1_unq_rows:
             return self._df1_unq_rows_count
         if df is self.df2_unq_rows:
@@ -1129,11 +1117,9 @@ def columns_equal(
     """
     comparators_ = comparators
     if not comparators_:
-        # If no comparators are passed, behave as before.
         comparators_ = _SNOWFLAKE_DEFAULT_COMPARATORS
 
-    # only pass symmetric when it is set, so custom comparators that override
-    # compare() with the older signature keep working
+    # Omit symmetric when False so older custom compare() signatures still work.
     symmetric_kwargs = {"symmetric": True} if symmetric_tolerance else {}
     for comparator in comparators_:
         if isinstance(comparator, SnowflakeBooleanComparator):
@@ -1301,8 +1287,7 @@ def _null_diff_agg(col_1: str, col_2: str) -> "sp.Column":
     """
     col_1_null = is_null(col(col_1))
     col_2_null = is_null(col(col_2))
-    # COUNT ignores the NULLs produced by an unmatched WHEN, and is 0 (never
-    # NULL) on an empty frame.
+    # COUNT skips unmatched WHEN nulls and yields 0 on an empty frame.
     null_diff: sp.Column = count(
         when((~col_1_null & col_2_null) | (col_1_null & ~col_2_null), lit(1))
     )
