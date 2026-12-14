@@ -390,3 +390,47 @@ def test_pandas_string_comparator_mixed_fallback_returns_booleans():
     assert result.dtype == bool
     assert result.tolist() == [False, False]
     assert result.index.tolist() == [7, 9]
+
+
+@pytest.mark.parametrize(
+    "col1,col2,expected",
+    [
+        pytest.param(
+            pd.Series([datetime(2020, 1, 1), datetime(2020, 1, 2, 12)]),
+            pd.Series([datetime(2020, 1, 1), datetime(2020, 1, 3)]),
+            [True, False],
+            id="time-of-day-in-one-column",
+        ),
+        pytest.param(
+            pd.Series(
+                [datetime(2020, 1, 1, 0, 0, 1), datetime(2020, 1, 2, 0, 0, 0, 500)]
+            ).astype("datetime64[ns]"),
+            pd.Series(
+                [datetime(2020, 1, 1, 0, 0, 1), datetime(2020, 1, 2, 0, 0, 1)]
+            ).astype("datetime64[s]"),
+            [True, False],
+            id="different-units",
+        ),
+        pytest.param(
+            pd.Series([datetime(2020, 1, 1), pd.NaT, pd.NaT]),
+            pd.Series([datetime(2020, 1, 1), pd.NaT, datetime(2020, 1, 2, 12)]),
+            [True, True, False],
+            id="nulls",
+        ),
+        pytest.param(
+            pd.Series([pd.Timedelta(days=1), pd.Timedelta(days=2, hours=1)]),
+            pd.Series([pd.Timedelta(days=1), pd.Timedelta(days=3)]),
+            [True, False],
+            id="timedelta",
+        ),
+    ],
+)
+def test_pandas_string_comparator_temporal_columns_compare_by_value(
+    col1, col2, expected
+):
+    """Equal values match however each column would be formatted as text."""
+    comparator = PandasStringComparator()
+    result = comparator.compare(col1, col2)
+    assert result.dtype == bool
+    assert result.tolist() == expected
+    assert comparator.compare(col2, col1).tolist() == expected
