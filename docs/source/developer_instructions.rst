@@ -136,27 +136,36 @@ Two constraints worth knowing before you edit ``tox.ini``:
 Snowflake testing
 -----------------
 
-The Snowflake tests run either against a live Snowflake session or against
-Snowpark's local testing mode::
+Session-backed Snowflake tests are marked ``snowflake`` and deselected by
+default (the same pattern as ``spark_connect``). The CLI stub suite in
+``tests/cli/test_snowflake.py`` is unmarked and always runs. Live validation
+does not happen in CI.
 
-    python -m pytest tests/test_snowflake.py
-    python -m pytest tests/test_snowflake.py --snowflake-session local
+Opt in against a live session::
 
-Local testing mode is an emulator rather than Snowflake, and two of its
-limitations matter here: ``eqNullSafe`` returns ``True`` for every row, and
-high-precision decimals are truncated when a DataFrame is created. Tests that
-depend on either request the ``requires_live_snowflake_session`` fixture, which
-skips them in local mode. Changes to ``SnowflakeCompare`` still need a live
-session to be fully validated, and that validation does not happen in CI.
+    python -m pytest -m snowflake
+    make test-snowflake
 
-A live session is built from the following environment variables, using
-external browser authentication rather than a password:
+By default a live session uses external browser authentication. These
+environment variables are required:
 
 - ``SF_ACCOUNT``: your Snowflake account
 - ``SF_UID``: your Snowflake username
+
+These are optional. If omitted, any defaults configured on the Snowflake
+user (``DEFAULT_WAREHOUSE`` / ``DEFAULT_NAMESPACE``) apply:
+
 - ``SF_WAREHOUSE``: the warehouse to use
 - ``SF_DATABASE``: a database you have access to
 - ``SF_SCHEMA``: a schema belonging to that database
+
+For full control over the Snowpark connection parameters (password, key-pair,
+OAuth, role, and any other connector kwargs), set ``SF_CONNECTION_CONFIG`` to
+a JSON file containing a connection-parameter object. When set, that file
+replaces the env-based parameters above (same idea as the CLI's
+``--snowflake-config``)::
+
+    export SF_CONNECTION_CONFIG=~/.snowflake/connection.json
 
 
 Management of Requirements

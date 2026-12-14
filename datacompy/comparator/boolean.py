@@ -318,9 +318,8 @@ class SnowflakeBooleanComparator(BaseComparator):
         dataframe: "sp.DataFrame",
         col1: str,
         col2: str,
-        col_match: str,
         **kwargs: Any,
-    ) -> "sp.DataFrame | None":
+    ) -> "sp.Column | None":
         """Compare two columns in a Snowflake DataFrame when either is Boolean.
 
         Boolean comparisons are exact and null-safe. A Boolean column may also
@@ -335,27 +334,21 @@ class SnowflakeBooleanComparator(BaseComparator):
             The name of the first column to compare.
         col2 : str
             The name of the second column to compare.
-        col_match : str
-            The name of the output column that will store the comparison results.
         **kwargs : Any
             Unused; accepted so this comparator matches the pipeline signature.
 
         Returns
         -------
-        snowflake.snowpark.DataFrame
-            The DataFrame with an additional column containing the comparison
-            results. Two nulls are treated as equal.
+        snowflake.snowpark.Column
+            Boolean column. Two nulls are treated as equal.
         None
             Columns are not comparable if neither is Boolean, or if a Boolean is
             paired with anything other than a numeric type.
 
         Notes
         -----
-        Both paths are verified against a live Snowflake session. Snowpark's
-        local testing mode does not fully reproduce them: its ``eqNullSafe``
-        returns ``True`` for every row, and it truncates high-precision decimals
-        when a DataFrame is created, so a local run cannot confirm the null or
-        precision semantics asserted in the tests.
+        Both paths are verified against a live Snowflake session (the opt-in
+        ``snowflake`` pytest marker suite).
 
         Snowflake implicitly converts between BOOLEAN and NUMBER, and the
         direction of that conversion would decide whether ``2`` matches
@@ -388,6 +381,4 @@ class SnowflakeBooleanComparator(BaseComparator):
         else:
             return None
 
-        return dataframe.withColumn(
-            col_match, spf.when(when_clause, spf.lit(True)).otherwise(spf.lit(False))
-        )
+        return spf.when(when_clause, spf.lit(True)).otherwise(spf.lit(False))

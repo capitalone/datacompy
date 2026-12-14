@@ -23,12 +23,13 @@ pip install -e ".[dev]"
 pre-commit install
 
 # test
-pytest                                        # all tests except Spark Connect suites
+pytest                                        # all tests except Spark Connect / live Snowflake
 pytest tests/test_pandas.py                   # single backend
 pytest tests/test_pandas.py::test_name        # single test
 pytest --cov=datacompy --cov-report=term-missing
 pytest -c pytest-connect.ini tests/test_spark.py tests/comparator/
 pytest -m spark_connect tests/test_spark_connect.py   # each Connect command in its own process
+pytest -m snowflake                           # live Snowflake; needs SF_ACCOUNT and SF_UID
 
 # lint and format (CI gate)
 ruff check .
@@ -46,7 +47,7 @@ tox -e py312-spark4-pandas3                   # the one env covering Spark Conne
 ```
 
 The Makefile wraps test targets (`make test`, `test-ansi`, `test-connect`,
-`test-cov`, `test-all`). Human-facing contributor docs live in
+`test-snowflake`, `test-cov`, `test-all`). Human-facing contributor docs live in
 `docs/source/developer_instructions.rst`.
 
 ### Test gotchas that cost real time
@@ -59,9 +60,10 @@ The Makefile wraps test targets (`make test`, `test-ansi`, `test-connect`,
   triggers a numpy double-import and fails ~100 tests with a confusing
   `_NoValueType` `TypeError`.
 - Spark tests need Java 17 and the `spark` extra; newer JDKs fail with
-  `py4j.protocol` errors. Snowflake tests need a live session; Snowpark's
-  local mode (`--snowflake-session local`) is an emulator and is not a
-  substitute.
+  `py4j.protocol` errors. Session-backed Snowflake tests are marked
+  `snowflake` and deselected by default; opt in with `pytest -m snowflake`
+  (needs `SF_ACCOUNT` and `SF_UID`). CLI Snowflake stubs in
+  `tests/cli/test_snowflake.py` always run.
 - A classic Spark session and a Spark Connect session cannot coexist in one
   pytest process, so the two Connect commands never share a run.
 - Keep git worktrees outside the repo checkout: a nested `tests/conftest.py`
@@ -80,11 +82,14 @@ file.
   means "not my type, try the next comparator"; raising instead of returning
   `None` breaks the chain. There is no `can_compare()`. Return types are
   backend-specific: Pandas returns a boolean `Series`, Polars a boolean `Expr`,
-  Spark/Snowflake a boolean Column expression; Polars comparators and
+  Spark/Snowflake a boolean Column expression (Snowflake used to mutate via
+  `col_match` and return a DataFrame; that is gone); Polars comparators and
   `columns_equal` take explicit `dtype1`/`dtype2` next to the `pl.Expr`s, since
   an `Expr` has no `.dtype`. Custom comparators run before the built-ins and
-  receive that backend's column args (for Polars: `col1, col2, dtype1, dtype2`)
-  plus all kwargs, so they must tolerate extras. If every comparator returns
+  receive that backend's column args (for Polars: `col1, col2, dtype1, dtype2`;
+  for Spark/Snowflake: `dataframe, col1, col2`) plus all kwargs, so they must
+  tolerate extras. Snowflake `_intersect_compare` batches match columns with
+  one `with_columns` call; do not reintroduce per-column `withColumn`. If every comparator returns
   `None` the column compares `False` rather than erroring, except two nulls
   compare `True` (Pandas, Polars, Spark, and Snowflake all implement that
   null-safe fallback).

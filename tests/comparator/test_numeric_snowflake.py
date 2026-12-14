@@ -20,6 +20,8 @@ pytest.importorskip("snowflake.snowpark")
 import snowflake.snowpark as sf
 from datacompy.comparator.numeric import SnowflakeNumericComparator
 
+pytestmark = pytest.mark.snowflake
+
 # tests for SnowflakeNumericComparator
 
 
@@ -28,8 +30,8 @@ def test_snowflake_numeric_comparator_exact_match(snowflake_session):
     df = snowflake_session.createDataFrame(
         [(1.0, 1.0), (2.0, 2.0), (3.0, 3.0)], ["col1", "col2"]
     )
-    result = comparator.compare(
-        dataframe=df, col1="col1", col2="col2", col_match="col_match"
+    result = df.withColumn(
+        "col_match", comparator.compare(dataframe=df, col1="col1", col2="col2")
     )
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=True),
@@ -43,13 +45,15 @@ def test_snowflake_numeric_comparator_approximate_match(snowflake_session):
     df = snowflake_session.createDataFrame(
         [(1.0, 1.001), (2.0, 2.002), (3.0, 3.003)], ["col1", "col2"]
     )
-    result = comparator.compare(
-        dataframe=df,
-        col1="col1",
-        col2="col2",
-        col_match="col_match",
-        rtol=1e-3,
-        atol=1e-3,
+    result = df.withColumn(
+        "col_match",
+        comparator.compare(
+            dataframe=df,
+            col1="col1",
+            col2="col2",
+            rtol=1e-3,
+            atol=1e-3,
+        ),
     )
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=True),
@@ -63,8 +67,8 @@ def test_snowflake_numeric_comparator_type_casting(snowflake_session):
     df = snowflake_session.createDataFrame(
         [(1, 1.0), (2, 2.0), (3, 3.0)], ["col1", "col2"]
     )
-    result = comparator.compare(
-        dataframe=df, col1="col1", col2="col2", col_match="col_match"
+    result = df.withColumn(
+        "col_match", comparator.compare(dataframe=df, col1="col1", col2="col2")
     )
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=True),
@@ -78,8 +82,8 @@ def test_snowflake_numeric_comparator_nan_handling(snowflake_session):
     df = snowflake_session.createDataFrame(
         [(1.0, 1.0), (float("nan"), float("nan")), (3.0, 3.0)], ["col1", "col2"]
     )
-    result = comparator.compare(
-        dataframe=df, col1="col1", col2="col2", col_match="col_match"
+    result = df.withColumn(
+        "col_match", comparator.compare(dataframe=df, col1="col1", col2="col2")
     )
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=True),
@@ -93,8 +97,8 @@ def test_snowflake_numeric_comparator_mismatch(snowflake_session):
     df = snowflake_session.createDataFrame(
         [(1.0, 1.0), (2.0, 2.5), (3.0, 3.0)], ["col1", "col2"]
     )
-    result = comparator.compare(
-        dataframe=df, col1="col1", col2="col2", col_match="col_match"
+    result = df.withColumn(
+        "col_match", comparator.compare(dataframe=df, col1="col1", col2="col2")
     )
     assert result.select(["col_match"]).collect() == [
         sf.Row(COL_MATCH=True),
@@ -108,9 +112,7 @@ def test_snowflake_numeric_comparator_error_handling(snowflake_session):
     df = snowflake_session.createDataFrame(
         [("a", "x"), ("b", "y"), ("c", "z")], ["col1", "col2"]
     )  # Invalid type for numeric comparison
-    result = comparator.compare(
-        dataframe=df, col1="col1", col2="col2", col_match="col_match"
-    )
+    result = comparator.compare(dataframe=df, col1="col1", col2="col2")
     assert result is None
 
 
@@ -119,14 +121,16 @@ def test_snowflake_numeric_comparator_tolerance_order(snowflake_session):
     df = snowflake_session.createDataFrame([(100.0, 101.005)], ["col1", "col2"])
 
     def matches(col1, col2, symmetric):
-        result = comparator.compare(
-            dataframe=df,
-            col1=col1,
-            col2=col2,
-            col_match="col_match",
-            rtol=0.01,
-            atol=0,
-            symmetric=symmetric,
+        result = df.withColumn(
+            "col_match",
+            comparator.compare(
+                dataframe=df,
+                col1=col1,
+                col2=col2,
+                rtol=0.01,
+                atol=0,
+                symmetric=symmetric,
+            ),
         )
         return result.select(["col_match"]).collect()[0]["COL_MATCH"]
 
@@ -145,14 +149,16 @@ def test_snowflake_numeric_comparator_symmetric_is_stricter(snowflake_session):
     df = snowflake_session.createDataFrame([(1.0, 1.015)], ["col1", "col2"])
 
     def matches(symmetric):
-        result = comparator.compare(
-            dataframe=df,
-            col1="col1",
-            col2="col2",
-            col_match="col_match",
-            rtol=0.01,
-            atol=0.01,
-            symmetric=symmetric,
+        result = df.withColumn(
+            "col_match",
+            comparator.compare(
+                dataframe=df,
+                col1="col1",
+                col2="col2",
+                rtol=0.01,
+                atol=0.01,
+                symmetric=symmetric,
+            ),
         )
         return result.select(["col_match"]).collect()[0]["COL_MATCH"]
 
@@ -178,14 +184,16 @@ def test_snowflake_numeric_comparator_symmetric_infinity(snowflake_session, tole
         ],
         ["id", "col1", "col2"],
     )
-    result = comparator.compare(
-        dataframe=df,
-        col1="col1",
-        col2="col2",
-        col_match="col_match",
-        rtol=tolerance,
-        atol=tolerance,
-        symmetric=True,
+    result = df.withColumn(
+        "col_match",
+        comparator.compare(
+            dataframe=df,
+            col1="col1",
+            col2="col2",
+            rtol=tolerance,
+            atol=tolerance,
+            symmetric=True,
+        ),
     )
     collected = result.sort("id").select(["col_match"]).collect()
     assert [row["COL_MATCH"] for row in collected] == [
