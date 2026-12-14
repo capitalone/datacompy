@@ -18,6 +18,7 @@
 import logging
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import polars as pl
 
@@ -276,6 +277,12 @@ class PandasStringComparator(BaseComparator):
             pd.api.types.infer_dtype(col1).startswith("mixed")
             and pd.api.types.infer_dtype(col2).startswith("mixed")
         ) or (col1_type in PANDAS_DATE_TYPES and col2_type in PANDAS_DATE_TYPES):
+            # Two datetime64 columns in the same time zone, or two timedelta64
+            # columns, compare by value. astype("str") picks one text format
+            # per column (date only, or down to the smallest unit present), so
+            # equal values in differently formatted columns would not match.
+            if _pandas_temporal_by_value(col1.dtype, col2.dtype):
+                return pd.Series((col1 == col2) | (col1.isnull() & col2.isnull()))
             # Handle mixed type columns by casting to a string and comparing
             try:
                 return pd.Series(
@@ -579,6 +586,22 @@ def snowpark_normalize_string_column(
     if ignore_case:
         column = spf.upper(column)
     return column
+
+
+def _pandas_temporal_by_value(dtype1: Any, dtype2: Any) -> bool:
+    """Check whether two Pandas dtypes are temporal and comparable by value.
+
+    True for two ``datetime64`` dtypes in the same time zone (or both naive)
+    and for two ``timedelta64`` dtypes, whatever their units.
+    """
+    native = (np.dtype, pd.DatetimeTZDtype)
+    return (
+        isinstance(dtype1, native)
+        and isinstance(dtype2, native)
+        and dtype1.kind in "mM"
+        and dtype1.kind == dtype2.kind
+        and str(getattr(dtype1, "tz", None)) == str(getattr(dtype2, "tz", None))
+    )
 
 
 def pandas_compare_string_and_date_columns(
