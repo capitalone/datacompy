@@ -106,6 +106,26 @@ def test_large_integer_columns_compared_exactly():
     assert compare.intersect_rows["v_match"].tolist() == [False, True]
 
 
+def test_high_precision_decimal_columns_compared_exactly():
+    # amounts that differ past about 15 significant digits look equal as floats
+    df1 = pd.DataFrame(
+        {
+            "id": [1, 2],
+            "amt": [Decimal("1234567890123.456789"), Decimal("100.10")],
+        }
+    )
+    df2 = pd.DataFrame(
+        {
+            "id": [1, 2],
+            "amt": [Decimal("1234567890123.456788"), Decimal("100.10")],
+        }
+    )
+    assert columns_equal(df1["amt"], df2["amt"]).tolist() == [False, True]
+    compare = PandasCompare(df1, df2, join_columns="id")
+    assert not compare.matches()
+    assert compare.intersect_rows["amt_match"].tolist() == [False, True]
+
+
 def test_string_columns_equal():
     data = """a|b|expected
 Hi|Hi|True

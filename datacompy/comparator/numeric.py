@@ -275,8 +275,10 @@ class PandasNumericComparator(BaseComparator):
         -----
         - The comparison uses `np.isclose` (or `math.isclose` semantics when
           ``symmetric=True``) to check for approximate equality, except
-          when both columns are integer types with zero tolerance, where values are
-          compared exactly because float64 cannot distinguish integers above 2**53.
+          when both columns are integer types or both hold decimals with zero
+          tolerance, where values are compared exactly because float64 cannot
+          distinguish integers above 2**53 or decimals past about 15 significant
+          digits.
         - If the series cannot be directly compared due to numeric type mismatches,
           If casting fails, a series of `False` values is returned.
         - If the Series shapes do not match, and neither type is numeric a `None`
@@ -285,20 +287,25 @@ class PandasNumericComparator(BaseComparator):
         if col1.shape != col2.shape:
             return None
 
-        if (
-            pd.api.types.infer_dtype(col1, skipna=True) in NUMERIC_PANDAS_TYPES
-            and pd.api.types.infer_dtype(col2, skipna=True) in NUMERIC_PANDAS_TYPES
-        ):
-            if (
-                pd.api.types.is_integer_dtype(col1.dtype)
-                and pd.api.types.is_integer_dtype(col2.dtype)
-                and not rtol
-                and not atol
-            ):
-                # np.isclose compares as floats, which can't tell integers apart above 2**53
-                both_null = col1.isna().to_numpy() & col2.isna().to_numpy()
-                equal = pd.array(col1.array == col2.array, dtype="boolean")
-                return pd.Series(equal.fillna(False).to_numpy(dtype=bool) | both_null)
+        inferred1 = pd.api.types.infer_dtype(col1, skipna=True)
+        inferred2 = pd.api.types.infer_dtype(col2, skipna=True)
+        if inferred1 in NUMERIC_PANDAS_TYPES and inferred2 in NUMERIC_PANDAS_TYPES:
+            both_integer = pd.api.types.is_integer_dtype(
+                col1.dtype
+            ) and pd.api.types.is_integer_dtype(col2.dtype)
+            both_decimal = inferred1 == "decimal" and inferred2 == "decimal"
+            if (both_integer or both_decimal) and not rtol and not atol:
+                # np.isclose compares as floats, which can't tell integers apart above
+                # 2**53 or decimals apart past about 15 significant digits
+                try:
+                    both_null = col1.isna().to_numpy() & col2.isna().to_numpy()
+                    equal = pd.array(col1.array == col2.array, dtype="boolean")
+                    return pd.Series(
+                        equal.fillna(False).to_numpy(dtype=bool) | both_null
+                    )
+                except decimal.InvalidOperation:
+                    # a signaling Decimal("sNaN") can't be compared, so fall back below
+                    pass
             try:
                 return pd.Series(
                     _isclose(col1, col2, rtol=rtol, atol=atol, symmetric=symmetric)
