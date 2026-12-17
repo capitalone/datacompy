@@ -321,6 +321,36 @@ def test_pandas_on_index():
     assert "Matched on: index" in data.render()
 
 
+def _row_labels(table: str) -> list[str]:
+    """Return the first token of each data row of a ``to_string`` table."""
+    return [line.split()[0] for line in table.splitlines()[1:]]
+
+
+def test_pandas_on_index_mismatch_samples_keep_index_labels():
+    df1 = pd.DataFrame({"val": [1, 2, 3]}, index=["a", "b", "c"])
+    df2 = pd.DataFrame({"val": [1, 9, 3]}, index=["a", "b", "c"])
+    data = PandasCompare(df1, df2, on_index=True).build_report_data()
+    assert len(data.mismatch_stats.samples) == 1
+    assert _row_labels(data.mismatch_stats.samples[0]) == ["b"]
+
+
+def test_pandas_on_index_unique_rows_keep_index_labels():
+    df1 = pd.DataFrame({"val": [1, 2]}, index=["a", "only_1"])
+    df2 = pd.DataFrame({"val": [1, 3]}, index=["a", "only_2"])
+    data = PandasCompare(df1, df2, on_index=True).build_report_data()
+    assert _row_labels(data.df1_unique_rows.rows) == ["only_1"]
+    assert _row_labels(data.df2_unique_rows.rows) == ["only_2"]
+
+
+def test_pandas_join_columns_samples_drop_index_labels():
+    df1 = pd.DataFrame({"id": [1, 2, 3], "val": [1, 2, 3]}, index=["a", "b", "c"])
+    df2 = pd.DataFrame({"id": [1, 2, 4], "val": [1, 9, 4]}, index=["a", "b", "d"])
+    data = PandasCompare(df1, df2, "id").build_report_data()
+    assert _row_labels(data.mismatch_stats.samples[0]) == ["0"]
+    assert _row_labels(data.df1_unique_rows.rows) == ["0"]
+    assert _row_labels(data.df2_unique_rows.rows) == ["0"]
+
+
 def test_pandas_html_file(tmp_path):
     df1 = pd.DataFrame({"id": [1], "val": [1]})
     df2 = pd.DataFrame({"id": [1], "val": [1]})
