@@ -386,10 +386,9 @@ class SnowflakeStringComparator(BaseComparator):
         dataframe: "sp.DataFrame",
         col1: str,
         col2: str,
-        col_match: str,
         ignore_space: bool = True,
         ignore_case: bool = True,
-    ) -> "sp.DataFrame | None":
+    ) -> "sp.Column | None":
         """Compare two columns in a Snowflake DataFrame for string equality.
 
         Parameters
@@ -400,8 +399,6 @@ class SnowflakeStringComparator(BaseComparator):
             The name of the first column to compare.
         col2 : str
             The name of the second column to compare.
-        col_match : str
-            The name of the output column that will store the comparison results.
         ignore_space : bool
             Whether to ignore leading and trailing whitespace when comparing strings.
         ignore_case : bool
@@ -409,9 +406,8 @@ class SnowflakeStringComparator(BaseComparator):
 
         Returns
         -------
-        snowflake.snowpark.DataFrame
-            The DataFrame with an additional column containing the comparison results.
-
+        snowflake.snowpark.Column
+            Boolean column with the comparison results.
         None
             If the comparison fails due to incompatible types or other issues,
             `None` is returned.
@@ -441,21 +437,18 @@ class SnowflakeStringComparator(BaseComparator):
             or ((base_date_type) and (compare_date_type))  # date/date compare.
         ):
             try:
-                col1 = snowpark_normalize_string_column(
+                left = snowpark_normalize_string_column(
                     spf.col(col1), ignore_space, ignore_case
                 )
-                col2 = snowpark_normalize_string_column(
+                right = snowpark_normalize_string_column(
                     spf.col(col2), ignore_space, ignore_case
                 )
 
-                return dataframe.withColumn(
-                    col_match,
-                    spf.when(col1.eqNullSafe(col2), spf.lit(True)).otherwise(
-                        spf.lit(False)
-                    ),
+                return spf.when(left.eqNullSafe(right), spf.lit(True)).otherwise(
+                    spf.lit(False)
                 )
             except Exception:
-                return dataframe.withColumn(col_match, spf.lit(False))
+                return spf.lit(False)
         else:
             return None
 
