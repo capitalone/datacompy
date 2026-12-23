@@ -69,7 +69,7 @@ class PandasArrayLikeComparator(BaseComparator):
         -------
         pd.Series
             A Pandas Series of booleans indicating whether the values in `col1` and `col2`
-            are equal.
+            are equal. Two nulls are equal.
         None
             if the columns are not comparable.
         """
@@ -80,9 +80,8 @@ class PandasArrayLikeComparator(BaseComparator):
             pd.api.types.infer_dtype(col1).startswith("mixed")
             or pd.api.types.infer_dtype(col2).startswith("mixed")
         ) and (
-            # Using any() instead of all() for early termination
-            not any(not isinstance(item, list | np.ndarray) for item in col1)
-            and not any(not isinstance(item, list | np.ndarray) for item in col2)
+            all(_is_array_or_null(item) for item in col1)
+            and all(_is_array_or_null(item) for item in col2)
         ):
             temp_df = pd.DataFrame({"col1": col1, "col2": col2})
             equal = [
@@ -94,8 +93,23 @@ class PandasArrayLikeComparator(BaseComparator):
             return None
 
 
-def _array_equal(left: list[Any] | np.ndarray, right: list[Any] | np.ndarray) -> bool:
-    """Compare two array like values, treating NaN as equal where supported."""
+def _is_null(item: Any) -> bool:
+    """Check for a missing value, as opposed to an array like that holds some."""
+    return pd.api.types.is_scalar(item) and bool(pd.isna(item))
+
+
+def _is_array_or_null(item: Any) -> bool:
+    """Check that a value is array like, or missing."""
+    return isinstance(item, list | np.ndarray) or _is_null(item)
+
+
+def _array_equal(left: Any, right: Any) -> bool:
+    """Compare two array like values, treating NaN as equal where supported.
+
+    Two nulls are equal, and a null never equals an array like value.
+    """
+    if _is_null(left) or _is_null(right):
+        return _is_null(left) and _is_null(right)
     try:
         return bool(np.array_equal(left, right, equal_nan=True))
     except TypeError:
