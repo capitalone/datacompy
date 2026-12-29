@@ -943,7 +943,7 @@ class SnowflakeCompare(BaseCompare):
             return []
 
         try:
-            jobs = [sample.to_pandas(block=False) for sample in samples]
+            jobs: List[Any] = [sample.to_pandas(block=False) for sample in samples]
         except NotImplementedError:
             # Local testing mode rejects async jobs.
             return [sample.to_pandas() for sample in samples]
@@ -979,7 +979,8 @@ class SnowflakeCompare(BaseCompare):
             )
 
         match_cols = [c for c in self.intersect_rows.columns if c.endswith("_MATCH")]
-        if match_cols:
+        mismatch_counts: Dict[str, int] = {}
+        if ignore_matching_cols and match_cols:
             agg_exprs = [
                 sum_(when(col(c) == False, 1).otherwise(0))  # noqa: E712
                 for c in match_cols
@@ -988,8 +989,6 @@ class SnowflakeCompare(BaseCompare):
             mismatch_counts = {
                 c: (mismatch_row[i] or 0) for i, c in enumerate(match_cols)
             }
-        else:
-            mismatch_counts = {}
 
         for c in match_cols:
             orig_col_name = c[:-6]
