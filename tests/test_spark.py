@@ -22,7 +22,7 @@ import os
 import re
 import tempfile
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from io import StringIO
 from unittest import mock
@@ -1919,6 +1919,24 @@ def test_columns_equal_arrays(spark_session):
         diff_shapes.toPandas()["diff_shapes"]
         == pd.Series([True, True, True, False, False])
     ).all()
+
+
+def test_columns_equal_without_matching_comparator_is_null_safe(spark_session):
+    """Unclaimed pairs fall through to both-null-True rather than all-False."""
+    df = spark_session.createDataFrame(
+        [(True, date(2020, 1, 1)), (None, None)],
+        schema=StructType(
+            [
+                StructField("flag", BooleanType()),
+                StructField("day", DateType()),
+            ]
+        ),
+    )
+    result = [
+        row[0]
+        for row in df.select(columns_equal(df, "flag", "day").alias("match")).collect()
+    ]
+    assert result == [False, True]
 
 
 def test_custom_template_usage(spark_session):

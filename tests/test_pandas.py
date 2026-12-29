@@ -613,6 +613,39 @@ def test_different_lengths_fall_through_to_false():
     assert result.index.tolist() == [0, 1]
 
 
+def test_columns_equal_without_matching_comparator_is_null_safe():
+    """Unclaimed pairs fall through to both-null-True rather than all-False."""
+
+    class NeverMatches(BaseComparator):
+        def compare(self, *args, **kwargs):
+            return None
+
+    # Force the fallback with a comparator that declines every pair.
+    col_1 = pd.Series([1, None])
+    col_2 = pd.Series([2, None])
+
+    assert columns_equal(col_1, col_2, comparators=[NeverMatches()]).tolist() == [
+        False,
+        True,
+    ]
+
+
+def test_columns_equal_fallback_unequal_lengths_with_nulls():
+    """Unequal lengths still return a boolean Series; the unpaired row is False."""
+
+    class NeverMatches(BaseComparator):
+        def compare(self, *args, **kwargs):
+            return None
+
+    col_1 = pd.Series([None, None])
+    col_2 = pd.Series([None])
+
+    result = columns_equal(col_1, col_2, comparators=[NeverMatches()])
+
+    assert result.tolist() == [True, False]
+    assert result.index.tolist() == [0, 1]
+
+
 def test_caller_series_is_not_mutated():
     """Alignment must not rewrite the index of the caller's column."""
     col_1 = pd.Series([True, True], index=ALIGNMENT_LEFT_LABELS)
@@ -1039,6 +1072,22 @@ def test_strings_with_joins_with_ignore_case():
     assert compare.all_columns_match()
     assert compare.all_rows_overlap()
     assert compare.intersect_rows_match()
+
+
+@pytest.mark.parametrize(
+    "keys2",
+    [["hi", "hi"], ["hi", " hi"]],
+)
+def test_strings_with_joins_with_ignore_spaces_duplicate_keys(keys2):
+    # "hi" and "hi " are the same key once spaces are stripped
+    df1 = pd.DataFrame([{"a": "hi", "b": 1}, {"a": "hi ", "b": 2}])
+    df2 = pd.DataFrame([{"a": keys2[0], "b": 1}, {"a": keys2[1], "b": 2}])
+    compare = datacompy.PandasCompare(df1, df2, "a", ignore_spaces=True)
+    assert compare._any_dupes
+    assert len(compare.intersect_rows) == 2
+    assert len(compare.df1_unq_rows) == 0
+    assert len(compare.df2_unq_rows) == 0
+    assert compare.matches()
 
 
 @pytest.mark.parametrize("dtype", ["object", "string", "string[pyarrow]"])

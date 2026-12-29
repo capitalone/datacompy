@@ -360,6 +360,27 @@ class PandasCompare(BaseCompare):
         df1 = self.df1.copy(deep=False)
         df2 = self.df2.copy(deep=False)
         LOG.debug("Outer joining")
+        # Skip normalization for empty frames: str.strip() on an empty
+        # Arrow-backed column drops its chunks to zero, which causes pandas
+        # merge to call pa.chunked_array([]) and raise ArrowInvalid when
+        # multiple join columns are present. See issue #514.
+        if len(df1) > 0 or len(df2) > 0:
+            for column in self.join_columns:
+                df1[column] = pandas_normalize_string_column(
+                    df1[column], ignore_spaces=ignore_spaces, ignore_case=False
+                )
+                df2[column] = pandas_normalize_string_column(
+                    df2[column], ignore_spaces=ignore_spaces, ignore_case=False
+                )
+
+        # Stripping spaces can make distinct join keys equal, so look for
+        # duplicates again on the normalized keys.
+        if ignore_spaces and not self.on_index and not self._any_dupes:
+            self._any_dupes = bool(
+                df1.duplicated(subset=self.join_columns).any()
+                or df2.duplicated(subset=self.join_columns).any()
+            )
+
         if self._any_dupes:
             LOG.debug("Duplicate rows found, deduping by order of remaining fields")
             # Bring index into a column
@@ -382,19 +403,6 @@ class PandasCompare(BaseCompare):
             params = {"left_index": True, "right_index": True}
         else:
             params = {"on": self.join_columns}
-
-        # Skip normalization for empty frames: str.strip() on an empty
-        # Arrow-backed column drops its chunks to zero, which causes pandas
-        # merge to call pa.chunked_array([]) and raise ArrowInvalid when
-        # multiple join columns are present. See issue #514.
-        if len(df1) > 0 or len(df2) > 0:
-            for column in self.join_columns:
-                df1[column] = pandas_normalize_string_column(
-                    df1[column], ignore_spaces=ignore_spaces, ignore_case=False
-                )
-                df2[column] = pandas_normalize_string_column(
-                    df2[column], ignore_spaces=ignore_spaces, ignore_case=False
-                )
 
         outer_join = df1.merge(
             df2,
@@ -783,12 +791,11 @@ def columns_equal(
 
     Notes
     -----
-    - As of version ``0.14.0`` If a column is of a mixed data type the compare
-      will default to returning ``False``.
     - ``list`` and ``np.array`` types will be compared row wise using ``np.array_equal``.
       Depending on the size of your data this might lead to performance issues.
-    - All the rows must be of the same type otherwise it is considered "mixed"
-      and will default to being ``False`` for everything.
+    - If a column is of a mixed data type and no comparator handles the pair,
+      the compare will return ``False``, except where both values are null,
+      which evaluate to ``True``.
     """
     compare: pd.Series[bool] | None
 
@@ -838,9 +845,9 @@ def columns_equal(
             )
             return compare
 
-    compare = pd.Series(False, index=col_1.index)
-    compare.index = col_1.index
-    return compare
+    # No comparator claimed the pair. Fallback to two nulls compare equal,
+    # everything else is a mismatch.
+    return pd.Series(col_1.isnull() & col_2.isnull(), index=col_1.index)
 
 
 def get_merged_columns(

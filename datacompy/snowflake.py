@@ -1036,8 +1036,9 @@ def columns_equal(
             )
             return compare
 
-    compare = dataframe.withColumn(col_match, lit(False))
-    return compare
+    # No comparator claimed the pair. Fallback to two nulls compare equal,
+    # everything else is a mismatch.
+    return dataframe.withColumn(col_match, col(col_1).isNull() & col(col_2).isNull())
 
 
 def get_merged_columns(

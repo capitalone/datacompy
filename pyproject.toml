@@ -58,6 +58,7 @@ optional-dependencies.spark = [
   "pyspark[connect]>=4; python_version>='3.12'",
 ]
 optional-dependencies.tests = [
+  "pyarrow",
   "pytest",
   "pytest-benchmark",
   "pytest-cov",

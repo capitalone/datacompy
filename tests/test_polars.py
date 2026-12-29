@@ -926,6 +926,22 @@ def test_strings_with_joins_with_ignore_case():
     assert compare.intersect_rows_match()
 
 
+@pytest.mark.parametrize(
+    "keys2",
+    [["hi", "hi"], ["hi", " hi"]],
+)
+def test_strings_with_joins_with_ignore_spaces_duplicate_keys(keys2):
+    # "hi" and "hi " are the same key once spaces are stripped
+    df1 = pl.DataFrame([{"a": "hi", "b": 1}, {"a": "hi ", "b": 2}])
+    df2 = pl.DataFrame([{"a": keys2[0], "b": 1}, {"a": keys2[1], "b": 2}])
+    compare = PolarsCompare(df1, df2, "a", ignore_spaces=True)
+    assert compare._any_dupes
+    assert len(compare.intersect_rows) == 2
+    assert len(compare.df1_unq_rows) == 0
+    assert len(compare.df2_unq_rows) == 0
+    assert compare.matches()
+
+
 def test_decimal_with_joins_with_ignore_spaces():
     df1 = pl.DataFrame([{"a": 1, "b": " A"}, {"a": 2, "b": "A"}])
     df2 = pl.DataFrame([{"a": 1, "b": "A"}, {"a": 2, "b": "A "}])
@@ -1815,6 +1831,33 @@ def test_categorical_column():
     compare = PolarsCompare(df, df, join_columns=["idx"])
     assert compare.intersect_rows["foo_match"].all()
     assert compare.intersect_rows["bar_match"].all()
+
+
+def test_enum_column():
+    enum_abc = pl.Enum(["A", "B", "C"])
+    df1 = pl.DataFrame(
+        {"id": [1, 2, 3], "status": ["A", "B", None]},
+        schema={"id": pl.Int64, "status": enum_abc},
+    )
+    df2 = df1.clone()
+
+    compare = PolarsCompare(df1, df2, join_columns=["id"])
+    assert compare.matches()
+    assert compare.intersect_rows["status_match"].all()
+
+    df3 = pl.DataFrame(
+        {"id": [1, 2, 3], "status": ["B", "B", None]},
+        schema={"id": pl.Int64, "status": pl.Enum(["C", "B"])},
+    )
+    mismatch_compare = PolarsCompare(df1, df3, join_columns=["id"])
+    assert not mismatch_compare.matches()
+    assert mismatch_compare.intersect_rows["status_match"].to_list() == [
+        False,
+        True,
+        True,
+    ]
+    assert mismatch_compare.sample_mismatch("status")["id"].to_list() == [1]
+    assert mismatch_compare.all_mismatch()["id"].to_list() == [1]
 
 
 def test_string_as_numeric():
@@ -3238,3 +3281,53 @@ def test_sample_mismatches_for_report_matches_sample_mismatch():
     ]
     for got, want in zip(batched, expected, strict=True):
         assert_frame_equal(got.sort("id"), want.sort("id"))
+
+
+def test_arrow_table_inputs_match_polars_inputs():
+    pa = pytest.importorskip("pyarrow")
+    df1 = pl.DataFrame({"id": [1, 2, 3], "score": [0.10, 0.20, 0.30]})
+    df2 = pl.DataFrame({"id": [1, 2, 4], "score": [0.10, 0.25, 0.40]})
+    from_polars = PolarsCompare(df1, df2, "id", abs_tol=0.01)
+    from_arrow = PolarsCompare(df1.to_arrow(), df2.to_arrow(), "id", abs_tol=0.01)
+    assert isinstance(from_arrow.df1, pl.DataFrame)
+    assert isinstance(from_arrow.df2, pl.DataFrame)
+    assert isinstance(df1.to_arrow(), pa.Table)
+    assert from_arrow.matches() == from_polars.matches()
+    assert from_arrow.count_matching_rows() == from_polars.count_matching_rows()
+    assert_frame_equal(from_arrow.df1_unq_rows, from_polars.df1_unq_rows)
+    assert_frame_equal(from_arrow.df2_unq_rows, from_polars.df2_unq_rows)
+    assert_frame_equal(from_arrow.intersect_rows, from_polars.intersect_rows)
+
+
+def test_mixed_polars_and_arrow_inputs():
+    pytest.importorskip("pyarrow")
+    df1 = pl.DataFrame({"id": [1, 2], "decision": ["approve", "decline"]})
+    df2 = pl.DataFrame({"id": [1, 2], "decision": ["approve", "decline"]})
+    assert PolarsCompare(df1, df2.to_arrow(), "id").matches()
+    assert PolarsCompare(df1.to_arrow(), df2, "id").matches()
+
+
+def test_arrow_record_batch_and_reader_inputs():
+    pa = pytest.importorskip("pyarrow")
+    table = pa.table({"ID": [1, 2], "Value": ["a", "b"]})
+    batch = table.to_batches()[0]
+    reader = pa.RecordBatchReader.from_batches(table.schema, table.to_batches())
+    compare = PolarsCompare(batch, reader, "id")
+    assert compare.matches()
+    # column names are still lower-cased after conversion
+    assert compare.df1.columns == ["id", "value"]
+    assert compare.df2.columns == ["id", "value"]
+
+
+def test_duckdb_arrow_result_input():
+    duckdb = pytest.importorskip("duckdb")
+    pytest.importorskip("pyarrow")
+    con = duckdb.connect()
+    left = con.sql("select * from (values (1, 0.5), (2, 0.7)) t(id, score)").arrow()
+    right = pl.DataFrame({"id": [1, 2], "score": [0.5, 0.7]})
+    assert PolarsCompare(left, right, "id").matches()
+
+
+def test_non_dataframe_input_still_raises():
+    with raises(TypeError, match="df1 must be a Polars DataFrame or a PyArrow Table"):
+        PolarsCompare({"id": [1]}, pl.DataFrame({"id": [1]}), "id")

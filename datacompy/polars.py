@@ -23,8 +23,9 @@ two dataframes.
 
 import inspect
 import logging
+import sys
 from copy import deepcopy
-from typing import Any, Dict, List, cast
+from typing import TYPE_CHECKING, Any, Dict, List, cast
 
 import polars as pl
 from ordered_set import OrderedSet
@@ -44,6 +45,9 @@ from datacompy.comparator import (
 )
 from datacompy.comparator.base import BaseComparator
 from datacompy.comparator.string import polars_normalize_string_column
+
+if TYPE_CHECKING:
+    import pyarrow as pa
 
 LOG = logging.getLogger(__name__)
 
@@ -77,10 +81,12 @@ class PolarsCompare(BaseCompare):
 
     Parameters
     ----------
-    df1 : Polars ``DataFrame``
-        First dataframe to check
-    df2 : Polars ``DataFrame``
-        Second dataframe to check
+    df1 : Polars ``DataFrame`` or PyArrow ``Table``
+        First dataframe to check. A PyArrow ``Table``, ``RecordBatch`` or
+        ``RecordBatchReader`` (for example a DuckDB result from ``.arrow()``)
+        is converted with ``pl.from_arrow()``.
+    df2 : Polars ``DataFrame`` or PyArrow ``Table``
+        Second dataframe to check. Accepts the same types as ``df1``.
     join_columns : list or str
         Column(s) to join dataframes on.  If a string is passed in, that one
         column will be used.
@@ -117,8 +123,8 @@ class PolarsCompare(BaseCompare):
 
     def __init__(
         self,
-        df1: pl.DataFrame,
-        df2: pl.DataFrame,
+        df1: "pl.DataFrame | pa.Table | pa.RecordBatch | pa.RecordBatchReader",
+        df2: "pl.DataFrame | pa.Table | pa.RecordBatch | pa.RecordBatchReader",
         join_columns: List[str] | str,
         abs_tol: float | Dict[str, float] = 0,
         rel_tol: float | Dict[str, float] = 0,
@@ -186,9 +192,9 @@ class PolarsCompare(BaseCompare):
         return self._df1
 
     @df1.setter
-    def df1(self, df1: pl.DataFrame) -> None:
+    def df1(self, df1: Any) -> None:
         """Check that it is a dataframe and has the join columns."""
-        self._df1 = df1
+        self._df1 = cast(pl.DataFrame, _arrow_to_polars(df1))
         self._validate_dataframe(
             "df1", cast_column_names_lower=self.cast_column_names_lower
         )
@@ -199,9 +205,9 @@ class PolarsCompare(BaseCompare):
         return self._df2
 
     @df2.setter
-    def df2(self, df2: pl.DataFrame) -> None:
+    def df2(self, df2: Any) -> None:
         """Check that it is a dataframe and has the join columns."""
-        self._df2 = df2
+        self._df2 = cast(pl.DataFrame, _arrow_to_polars(df2))
         self._validate_dataframe(
             "df2", cast_column_names_lower=self.cast_column_names_lower
         )
@@ -266,7 +272,7 @@ class PolarsCompare(BaseCompare):
         """
         dataframe = getattr(self, index)
         if not isinstance(dataframe, pl.DataFrame):
-            raise TypeError(f"{index} must be a Polars DataFrame")
+            raise TypeError(f"{index} must be a Polars DataFrame or a PyArrow Table")
 
         if cast_column_names_lower:
             # Assigning duplicate names raises pl.exceptions.DuplicateError.
@@ -358,6 +364,39 @@ class PolarsCompare(BaseCompare):
         df2 = self.df2.clone()
         temp_join_columns = deepcopy(self.join_columns)
 
+        if ignore_spaces:
+            schema1 = df1.schema
+            schema2 = df2.schema
+            df1 = df1.with_columns(
+                [
+                    polars_normalize_string_column(
+                        pl.col(column),
+                        dtype=schema1[column],
+                        ignore_spaces=ignore_spaces,
+                        ignore_case=False,
+                    ).alias(column)
+                    for column in self.join_columns
+                ]
+            )
+            df2 = df2.with_columns(
+                [
+                    polars_normalize_string_column(
+                        pl.col(column),
+                        dtype=schema2[column],
+                        ignore_spaces=ignore_spaces,
+                        ignore_case=False,
+                    ).alias(column)
+                    for column in self.join_columns
+                ]
+            )
+            # Stripping spaces can make distinct join keys equal, so look for
+            # duplicates again on the normalized keys.
+            if not self._any_dupes:
+                self._any_dupes = any(
+                    df.select(self.join_columns).is_duplicated().any()
+                    for df in (df1, df2)
+                )
+
         if self._any_dupes:
             LOG.debug("Duplicate rows found, deduping by order of remaining fields")
             # Create order column for uniqueness of match
@@ -371,32 +410,6 @@ class PolarsCompare(BaseCompare):
             temp_join_columns.append(order_column)
 
         params = {"on": temp_join_columns}
-
-        schema1 = df1.schema
-        schema2 = df2.schema
-        df1_exprs: List[pl.Expr] = []
-        df2_exprs: List[pl.Expr] = []
-
-        if ignore_spaces:
-            for column in self.join_columns:
-                df1_exprs.append(
-                    polars_normalize_string_column(
-                        pl.col(column),
-                        dtype=schema1[column],
-                        ignore_spaces=ignore_spaces,
-                        ignore_case=False,
-                    ).alias(column)
-                )
-                df2_exprs.append(
-                    polars_normalize_string_column(
-                        pl.col(column),
-                        dtype=schema2[column],
-                        ignore_spaces=ignore_spaces,
-                        ignore_case=False,
-                    ).alias(column)
-                )
-        df1 = df1.with_columns(df1_exprs)
-        df2 = df2.with_columns(df2_exprs)
 
         df1_non_join_columns = OrderedSet(df1.columns) - OrderedSet(temp_join_columns)
         df2_non_join_columns = OrderedSet(df2.columns) - OrderedSet(temp_join_columns)
@@ -805,6 +818,37 @@ class PolarsCompare(BaseCompare):
         return [df.sample(min(sample_count, df.height)) for df in sample_list]
 
 
+def _arrow_to_polars(dataframe: Any) -> Any:
+    """Convert PyArrow tabular input to a Polars ``DataFrame``.
+
+    Accepts a ``pyarrow.Table``, ``pyarrow.RecordBatch`` or
+    ``pyarrow.RecordBatchReader`` (DuckDB's ``.arrow()`` returns a reader in
+    recent versions). Anything else is returned unchanged so the usual type
+    check reports it. PyArrow is never imported here: Arrow input means the
+    caller has already imported it, so other callers pay nothing.
+
+    Parameters
+    ----------
+    dataframe : Any
+        The input passed as ``df1`` or ``df2``.
+
+    Returns
+    -------
+    Any
+        A Polars ``DataFrame`` for Arrow input, otherwise ``dataframe``.
+    """
+    if isinstance(dataframe, pl.DataFrame):
+        return dataframe
+    pa = sys.modules.get("pyarrow")
+    if pa is None:
+        return dataframe
+    if isinstance(dataframe, pa.RecordBatchReader):
+        dataframe = dataframe.read_all()
+    if isinstance(dataframe, (pa.Table, pa.RecordBatch)):
+        return pl.from_arrow(dataframe)
+    return dataframe
+
+
 def columns_equal(
     col_1: pl.Expr,
     col_2: pl.Expr,
@@ -910,6 +954,8 @@ def columns_equal(
             )
             return compare
 
+    # No comparator claimed the pair. Fallback to two nulls compare equal,
+    # everything else is a mismatch.
     return col_1.is_null() & col_2.is_null()
 
 

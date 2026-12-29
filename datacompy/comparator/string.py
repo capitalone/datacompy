@@ -134,10 +134,11 @@ class PolarsStringComparator(BaseComparator):
           ``Datetime`` and aligns time units.
         - Two temporal columns of different base types (for example ``Date``
           and ``Time``): both are cast to ``String`` and compared as text.
-        - Two ``Categorical`` columns: both are cast to ``String`` and compared
-          without the whitespace and case normalization. The cast avoids a
-          ``StringCacheMismatchError`` on older Polars when the columns were
-          built without a shared string cache.
+        - Two ``Categorical`` or ``Enum`` columns (or one of each): both are
+          cast to ``String`` and compared without whitespace and case
+          normalization. Comparing cast labels avoids ``Enum`` category-set
+          mismatches and avoids a ``StringCacheMismatchError`` on older Polars
+          when ``Categorical`` columns were built without a shared string cache.
         """
         base1 = dtype1.base_type()
         base2 = dtype2.base_type()
@@ -162,7 +163,7 @@ class PolarsStringComparator(BaseComparator):
             )
             return col1.eq_missing(col2)
         elif (dtype1.is_temporal() and dtype2.is_temporal()) or (
-            base1 == pl.Categorical and base2 == pl.Categorical
+            base1 in (pl.Categorical, pl.Enum) and base2 in (pl.Categorical, pl.Enum)
         ):
             if (
                 isinstance(dtype1, pl.Datetime)
@@ -170,7 +171,7 @@ class PolarsStringComparator(BaseComparator):
                 and (dtype1.time_zone != dtype2.time_zone)
             ):
                 return col1.is_null() & col2.is_null()
-            if base1 == pl.Categorical:
+            if base1 in (pl.Categorical, pl.Enum):
                 return col1.cast(pl.String).eq_missing(col2.cast(pl.String))
             if (base1 == base2) or {base1, base2} <= {pl.Date, pl.Datetime}:
                 return col1.eq_missing(col2)

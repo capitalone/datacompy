@@ -61,6 +61,21 @@ Unlike the Pandas implementation there is only one supported method for joining 
 
     compare = PolarsCompare(df1, df2, join_columns=['acct_id', 'name'])
 
+Arrow and DuckDB input
+~~~~~~~~~~~~~~~~~~~~~~
+
+``df1`` and ``df2`` can also be a PyArrow ``Table``, ``RecordBatch`` or
+``RecordBatchReader``. They are converted with ``pl.from_arrow()``, so there is
+no pandas round trip. This covers DuckDB results too, since ``.arrow()`` returns
+Arrow data. Polars and Arrow inputs can be mixed.
+
+.. code-block:: python
+
+    import duckdb
+
+    prod = duckdb.sql("select * from prod_scores").arrow()
+    compare = PolarsCompare(prod, dev_scores_df, join_columns='acct_id', abs_tol=0.001)
+
 Reports
 -------
 

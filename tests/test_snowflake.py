@@ -22,7 +22,7 @@ import logging
 import os
 import re
 import tempfile
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from io import StringIO
 from unittest import mock
@@ -49,6 +49,8 @@ from snowflake.snowpark.exceptions import SnowparkSQLException
 from snowflake.snowpark.functions import col, length, lit, when
 from snowflake.snowpark.types import (
     ArrayType,
+    BooleanType,
+    DateType,
     DecimalType,
     IntegerType,
     StringType,
@@ -1907,6 +1909,21 @@ def test_html_report_generation(mock_render, mock_save_html, snowflake_session):
         # Clean up the temporary file
         if os.path.exists(html_file):
             os.unlink(html_file)
+
+
+def test_columns_equal_without_matching_comparator_is_null_safe(snowflake_session):
+    """Unclaimed pairs fall through to both-null-True rather than all-False."""
+    df = snowflake_session.createDataFrame(
+        [(True, date(2020, 1, 1)), (None, None)],
+        schema=StructType(
+            [
+                StructField("flag", BooleanType()),
+                StructField("day", DateType()),
+            ]
+        ),
+    )
+    result = columns_equal(df, "flag", "day", "ACTUAL")
+    assert result.select("ACTUAL").toPandas()["ACTUAL"].tolist() == [False, True]
 
 
 def test_custom_comparator_snowflake(snowflake_session):
