@@ -16,6 +16,7 @@
 from datetime import date, datetime, time
 from unittest import mock
 
+import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
@@ -390,3 +391,13 @@ def test_pandas_string_comparator_mixed_fallback_returns_booleans():
     assert result.dtype == bool
     assert result.tolist() == [False, False]
     assert result.index.tolist() == [7, 9]
+
+
+def test_pandas_string_comparator_mixed_columns_none_and_nan_are_equal():
+    """None and NaN are both nulls, also in mixed-type object columns."""
+    col1 = pd.Series([None, 1, "a", None], dtype=object)
+    col2 = pd.Series([np.nan, 1, "a", "b"], dtype=object)
+
+    result = PandasStringComparator().compare(col1, col2)
+
+    assert result.tolist() == [True, True, True, False]

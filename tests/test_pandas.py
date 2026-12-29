@@ -3114,3 +3114,15 @@ def test_numeric_comparator_subclass_without_symmetric():
         comparators=[OldSignatureComparator()],
     )
     assert result.tolist() == [True, False]
+
+
+@pytest.mark.parametrize("keys", [[None, np.nan], [None, np.nan, "x", "x"]])
+def test_join_on_none_and_nan_matches_its_own_copy(keys):
+    """None and NaN join keys are matched by merge, so they count as duplicates."""
+    df = pd.DataFrame({"k": pd.Series(keys, dtype=object), "v": range(len(keys))})
+
+    compare = datacompy.PandasCompare(df, df.copy(), join_columns="k")
+
+    assert compare.matches()
+    assert len(compare.intersect_rows) == len(df)
+    assert compare.count_matching_rows() == len(df)

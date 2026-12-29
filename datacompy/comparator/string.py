@@ -279,8 +279,11 @@ class PandasStringComparator(BaseComparator):
             # Handle mixed type columns by casting to a string and comparing
             try:
                 return pd.Series(
-                    col1.astype("str").fillna(DEFAULT_VALUE)
-                    == col2.astype("str").fillna(DEFAULT_VALUE)
+                    (
+                        col1.astype("str").fillna(DEFAULT_VALUE)
+                        == col2.astype("str").fillna(DEFAULT_VALUE)
+                    )
+                    | (col1.isnull() & col2.isnull())
                 )
             except Exception:
                 return pd.Series(False, index=col1.index)

@@ -381,6 +381,14 @@ class PandasCompare(BaseCompare):
                 or df2.duplicated(subset=self.join_columns).any()
             )
 
+        # drop_duplicates() treats None and NaN as different keys, but the merge
+        # matches one with the other.
+        if not self.on_index and not self._any_dupes:
+            self._any_dupes = any(
+                bool(keys.mask(keys.isnull()).duplicated().any())
+                for keys in (df1[self.join_columns], df2[self.join_columns])
+            )
+
         if self._any_dupes:
             LOG.debug("Duplicate rows found, deduping by order of remaining fields")
             # Bring index into a column
@@ -921,10 +929,10 @@ def generate_id_within_group(
     if dataframe[join_columns].isnull().any().any():
         if (dataframe[join_columns] == default_value).any().any():
             raise ValueError(f"{default_value} was found in your join columns")
+        keys = dataframe[join_columns]
         return (
-            dataframe[join_columns]
-            .astype(str)
-            .fillna(default_value)
+            keys.astype(str)
+            .mask(keys.isnull(), default_value)
             .groupby(join_columns)
             .cumcount()
         )
