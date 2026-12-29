@@ -80,11 +80,14 @@ file.
   means "not my type, try the next comparator"; raising instead of returning
   `None` breaks the chain. There is no `can_compare()`. Return types are
   backend-specific: Pandas returns a boolean `Series`, Polars a boolean `Expr`,
-  Spark/Snowflake a boolean Column expression; Polars comparators and
+  Spark/Snowflake a boolean Column expression (Snowflake used to mutate via
+  `col_match` and return a DataFrame; that is gone); Polars comparators and
   `columns_equal` take explicit `dtype1`/`dtype2` next to the `pl.Expr`s, since
   an `Expr` has no `.dtype`. Custom comparators run before the built-ins and
-  receive that backend's column args (for Polars: `col1, col2, dtype1, dtype2`)
-  plus all kwargs, so they must tolerate extras. If every comparator returns
+  receive that backend's column args (for Polars: `col1, col2, dtype1, dtype2`;
+  for Spark/Snowflake: `dataframe, col1, col2`) plus all kwargs, so they must
+  tolerate extras. Snowflake `_intersect_compare` batches match columns with
+  one `with_columns` call; do not reintroduce per-column `withColumn`. If every comparator returns
   `None` the column compares `False` rather than erroring, except two nulls
   compare `True` (Pandas, Polars, Spark, and Snowflake all implement that
   null-safe fallback).

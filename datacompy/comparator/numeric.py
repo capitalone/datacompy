@@ -452,11 +452,10 @@ class SnowflakeNumericComparator(BaseComparator):
         dataframe: "sp.DataFrame",
         col1: str,
         col2: str,
-        col_match: str,
         rtol=1e-5,
         atol=1e-8,
         symmetric: bool = False,
-    ) -> "sp.DataFrame | None":
+    ) -> "sp.Column | None":
         """
         Compare two columns in a Snowpark DataFrame for approximate equality within specified tolerances `rtol` and `atol`.
 
@@ -468,8 +467,6 @@ class SnowflakeNumericComparator(BaseComparator):
             The name of the first column to compare.
         col2 : str
             The name of the second column to compare.
-        col_match : str
-            The name of the output column that will store the comparison results.
         rtol : float, optional
             The relative tolerance to use for comparison. Default is 1e-5.
         atol : float, optional
@@ -482,10 +479,9 @@ class SnowflakeNumericComparator(BaseComparator):
 
         Returns
         -------
-        snowflake.snowpark.DataFrame
-            A Snowpark DataFrame with an additional column (`col_match`) containing
-            boolean values indicating whether the values in `col1` and `col2` are
-            approximately equal within the given tolerances.
+        snowflake.snowpark.Column
+            Boolean column indicating whether the values in ``col1`` and
+            ``col2`` are approximately equal within the given tolerances.
         None
             If the type conditions are not met.
 
@@ -520,20 +516,17 @@ class SnowflakeNumericComparator(BaseComparator):
             else:
                 tolerance = spf.lit(atol) + (spf.lit(rtol) * spf.abs(spf.col(col2)))
             try:
-                return dataframe.withColumn(
-                    col_match,
+                return spf.when(
+                    (spf.col(col1).eqNullSafe(spf.col(col2)))
+                    | (spf.abs(spf.col(col1) - spf.col(col2)) <= tolerance),
+                    # corner case of col1 != null and col2 == null returns True incorrectly
                     spf.when(
-                        (spf.col(col1).eqNullSafe(spf.col(col2)))
-                        | (spf.abs(spf.col(col1) - spf.col(col2)) <= tolerance),
-                        # corner case of col1 != null and col2 == null returns True incorrectly
-                        spf.when(
-                            (spf.is_null(spf.col(col1)) == False)  # noqa: E712
-                            & (spf.is_null(spf.col(col2)) == True),  # noqa: E712
-                            spf.lit(False),
-                        ).otherwise(spf.lit(True)),
-                    ).otherwise(spf.lit(False)),
-                )
+                        (spf.is_null(spf.col(col1)) == False)  # noqa: E712
+                        & (spf.is_null(spf.col(col2)) == True),  # noqa: E712
+                        spf.lit(False),
+                    ).otherwise(spf.lit(True)),
+                ).otherwise(spf.lit(False))
             except Exception:
-                return dataframe.withColumn(col_match, spf.lit(False))
+                return spf.lit(False)
         else:
             return None
