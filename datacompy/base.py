@@ -420,7 +420,7 @@ class BaseCompare(ABC):
                 has_mismatches=True,
                 has_samples=len(sample_list) > 0 and sample_count > 0,
                 stats=tuple(sorted(stat_list, key=lambda s: s.column)),
-                samples=tuple(df_to_str(s) for s in sample_list),
+                samples=tuple(df_to_str(s, on_index=on_index) for s in sample_list),
                 df1_name=self.df1_name,
                 df2_name=self.df2_name,
             )
@@ -435,6 +435,7 @@ class BaseCompare(ABC):
                 rows_str = df_to_str(
                     self._select_first_n_columns(df, min_cols),
                     sample_count=min_sample,
+                    on_index=on_index,
                 )
             else:
                 rows_str = ""
