@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import polars as pl
 import pytest
 from jinja2 import TemplateNotFound
 
@@ -105,6 +106,19 @@ def test_df_to_str_pandas_dataframe_with_spark_named_columns():
     result = df_to_str(df)
     expected = df.to_string()
     assert result == expected
+
+
+def test_df_to_str_polars_dataframe_is_not_shortened():
+    """Every row and column is printed, and long strings are kept whole."""
+    prefix = "reference-trade-id-000000000000-"
+    df = pl.DataFrame(
+        {f"column_{i}": [f"{prefix}{i}-{row}" for row in range(30)] for i in range(12)}
+    )
+    result = df_to_str(df)
+    assert "\u2026" not in result
+    for i in range(12):
+        for row in range(30):
+            assert f"{prefix}{i}-{row} " in result
 
 
 def test_df_to_str_other_type():

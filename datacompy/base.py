@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, TypedDict
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from ordered_set import OrderedSet
+from polars import Config as PolarsConfig
 
 if TYPE_CHECKING:
     import datacompy.report
@@ -860,7 +861,15 @@ def df_to_str(df: Any, sample_count: int | None = None, on_index: bool = False) 
     if callable(getattr(df, "to_pandas", None)):
         if sample_count is not None and len(df) > sample_count:
             df = df.head(sample_count)
-        return str(df)
+        # Polars shortens long tables and strings with "…" by default, which
+        # drops sample rows and can make two unequal values look the same.
+        with PolarsConfig(
+            tbl_rows=-1,
+            tbl_cols=-1,
+            tbl_width_chars=32_767,
+            fmt_str_lengths=100_000,
+        ):
+            return str(df)
 
     # Fallback to str() if we can't determine the type
     return str(df)
