@@ -17,14 +17,13 @@ authors = [
   { name = "Jacob Dawang", email = "jacob.dawang@capitalone.com" },
   { name = "Raymond Haffar", email = "raymond.haffar@capitalone.com" },
 ]
-requires-python = ">=3.10.0"
+requires-python = ">=3.11"
 classifiers = [
   "Intended Audience :: Developers",
   "Natural Language :: English",
   "Operating System :: OS Independent",
   "Programming Language :: Python",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
@@ -137,6 +136,7 @@ lint.preview = true
 
 [tool.pyproject-fmt]
 column_width = 88
+max_supported_python = "3.15"
 
 [tool.mypy]
 strict = true

@@ -2,8 +2,7 @@
 Installation
 ============
 
-DataComPy requires Python 3.10 or later. Every backend is tested against each
-supported version.
+DataComPy requires Python 3.11 or later.
 
 PyPI (basic)
 ------------
@@ -49,7 +48,7 @@ conda (installs dependencies from Conda Forge)
 
 ::
 
-    conda create --name datacompy python=3.10 pip conda
+    conda create --name datacompy python=3.11 pip conda
     source activate datacompy
     conda config --add channels conda-forge
     conda install datacompy

@@ -11,7 +11,7 @@ Polars, Spark (classic and Connect), and Snowflake. It originated as a
 replacement for SAS's `PROC COMPARE`. v1 is released; `__version__` in
 `datacompy/__init__.py` is the source of truth for the current version.
 
-- Python >= 3.10; backends beyond pandas/polars are optional installs
+- Python >= 3.11; backends beyond pandas/polars are optional installs
   (`pip install "datacompy[spark]"`, `[snowflake]`)
 - `datacompy/__init__.py` defines the public API surface
 
