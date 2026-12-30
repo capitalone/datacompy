@@ -20,6 +20,7 @@ from datacompy.comparator.array import (
     PandasArrayLikeComparator,
     PolarsArrayLikeComparator,
 )
+from datacompy.pandas import columns_equal
 
 
 # Pandas
@@ -151,6 +152,28 @@ def test_pandas_compare_nan_string_coercion():
 
     assert isinstance(result, pd.Series)
     assert result.tolist() == [True]
+
+
+def test_pandas_compare_with_null_rows():
+    col1 = pd.Series([np.array([1, 2]), None, np.array([3]), None, np.nan])
+    col2 = pd.Series([[1, 2], None, None, [4], None])
+    comparator = PandasArrayLikeComparator()
+
+    result = comparator.compare(col1, col2)
+
+    assert isinstance(result, pd.Series)
+    assert result.tolist() == [True, True, False, False, True]
+
+
+def test_pandas_compare_long_arrays_with_null_rows():
+    # numpy shortens the text of long arrays, so these two look the same as strings
+    left = np.arange(2000)
+    right = left.copy()
+    right[1000] = -1
+    col1 = pd.Series([left, left, None])
+    col2 = pd.Series([left, right, None])
+
+    assert columns_equal(col1, col2).tolist() == [True, False, True]
 
 
 def test_pandas_compare_different_shapes():
