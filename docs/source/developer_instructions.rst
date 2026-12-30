@@ -97,7 +97,7 @@ measures coverage only on the plain legs). The mapping:
    * - ``lint``
      - ``lint-and-format``
      - ``ruff check`` and ``ruff format --check``
-   * - ``py{310,311,312,313}-nospark``
+   * - ``py{311,312,313}-nospark``
      - ``test-basic-install``
      - pandas, polars, base, report and comparator tests; Spark and
        Snowflake tests skip via ``importorskip``
@@ -105,7 +105,7 @@ measures coverage only on the plain legs). The mapping:
      - ``test-with-spark-3-install`` (plain + ansi jobs)
      - Spark 3.5 classic session, plus an ANSI pass over the
        Spark-backed files
-   * - ``py310-spark4-pandas2``
+   * - ``py311-spark4-pandas2``
      - ``test-with-spark-4-install`` (plain job)
      - Spark 4 classic session
    * - ``py312-spark4-pandas3``
@@ -114,7 +114,7 @@ measures coverage only on the plain legs). The mapping:
        Connect suites
 
 The Spark environments are the entire cost of a run, roughly twenty minutes
-each, while the four no-Spark environments finish in under a minute. The
+each, while the three no-Spark environments finish in under a minute. The
 matrix therefore covers the Python, pandas and Spark axes independently
 rather than as a cross product. Read the header of ``tox.ini`` before
 widening it: it records which combinations are left out and what adding one
