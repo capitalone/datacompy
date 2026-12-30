@@ -59,7 +59,7 @@ Place the `skills/datacompy/` directory in your VS Code agent skills folder. See
 | Cursor | Yes |
 | Any assistant with system instructions | Yes |
 
-The skill targets Python 3.10+ and DataComPy 1.0 or later. If your environment still runs a 0.x version, the skill detects it, tells you, and guides you through the migration while still writing v1 code. It covers all four DataComPy backends (Pandas, Polars, Spark, Snowflake). It does not apply to SAS `PROC COMPARE` itself, or to the removed v0 `Compare`, `SparkCompare`, and `fugue` APIs.
+The skill targets Python 3.11+ and DataComPy 1.0 or later. If your environment still runs a 0.x version, the skill detects it, tells you, and guides you through the migration while still writing v1 code. It covers all four DataComPy backends (Pandas, Polars, Spark, Snowflake). It does not apply to SAS `PROC COMPARE` itself, or to the removed v0 `Compare`, `SparkCompare`, and `fugue` APIs.
 
 ## Repository structure
 

@@ -23,7 +23,7 @@ metadata:
     - snowflake
     - comparison
     - python
-compatibility: Requires Python 3.10+ and DataComPy 1.0 or later. Run
+compatibility: Requires Python 3.11+ and DataComPy 1.0 or later. Run
   `python -c "import datacompy; print(datacompy.__version__)"` if unsure
   which version is installed. If the version starts with 0., read
   `references/migration-v0-to-v1.md` and still write v1 code.

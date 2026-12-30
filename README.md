@@ -26,6 +26,8 @@ and lets you tweak how accurate matches have to be). Supported types include:
 
 ## Quick Installation
 
+DataComPy requires Python 3.11 or later.
+
 ```shell
 pip install datacompy
 ```
