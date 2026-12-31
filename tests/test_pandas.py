@@ -1058,6 +1058,38 @@ def test_strings_with_joins_with_ignore_spaces():
     assert compare.intersect_rows_match()
 
 
+@pytest.mark.parametrize("dtype", ["int64", "uint64"])
+def test_large_integer_columns_compared_exactly_with_unmatched_rows(dtype):
+    # rows in only one frame must not send the integers through float64
+    df1 = pd.DataFrame({"id": [1, 2, 3], "v": [2**60, 2**53, 2**60 + 1]})
+    df2 = pd.DataFrame({"id": [1, 2, 4], "v": [2**60 + 1, 2**53, 2**60 + 3]})
+    df1 = df1.assign(only1=df1["v"]).astype({"v": dtype, "only1": dtype})
+    df2 = df2.astype({"v": dtype})
+    compare = PandasCompare(df1, df2, join_columns="id")
+    assert compare.intersect_rows["v_match"].tolist() == [False, True]
+    assert compare.intersect_rows["v_df1"].tolist() == [2**60, 2**53]
+    assert compare.intersect_rows["v_df2"].tolist() == [2**60 + 1, 2**53]
+    assert compare.df1_unq_rows["v"].tolist() == [2**60 + 1]
+    assert compare.df1_unq_rows["only1"].tolist() == [2**60 + 1]
+    assert compare.df2_unq_rows["v"].tolist() == [2**60 + 3]
+    for column in (
+        compare.intersect_rows["v_df1"],
+        compare.intersect_rows["v_df2"],
+        compare.df1_unq_rows["v"],
+        compare.df2_unq_rows["v"],
+    ):
+        assert column.dtype == dtype
+
+
+@pytest.mark.parametrize("ids2", [[1, 2, 4], [1, 1, 4]])
+def test_large_integer_columns_compared_exactly_on_index(ids2):
+    df1 = pd.DataFrame({"v": [-(2**60), 5, 7]}, index=[1, 2, 3])
+    df2 = pd.DataFrame({"v": [-(2**60) - 1, 5, 7]}, index=ids2)
+    compare = PandasCompare(df1, df2, on_index=True)
+    assert not compare.intersect_rows["v_match"].iloc[0]
+    assert compare.intersect_rows["v_df2"].iloc[0] == -(2**60) - 1
+
+
 def test_strings_with_joins_with_ignore_case():
     df1 = pd.DataFrame([{"a": "hi", "b": "a"}, {"a": "bye", "b": "A"}])
     df2 = pd.DataFrame([{"a": "hi", "b": "A"}, {"a": "bye", "b": "a"}])
