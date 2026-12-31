@@ -55,6 +55,10 @@ _PANDAS_DEFAULT_COMPARATORS = [
 ]
 
 
+# The nullable dtype that holds the same integers as each 64-bit numpy dtype.
+_NULLABLE_INTEGER = {"int64": "Int64", "uint64": "UInt64"}
+
+
 class PandasCompare(BaseCompare):
     """Comparison class to be used to compare whether two dataframes as equal.
 
@@ -404,6 +408,20 @@ class PandasCompare(BaseCompare):
         else:
             params = {"on": self.join_columns}
 
+        # Rows found in only one frame make the outer merge turn numpy integer
+        # columns into float64, which rounds values above 2**53. Merge those
+        # columns as nullable integers, then restore their dtype below.
+        df1_large_ints = _large_integer_dtypes(self.df1, self.join_columns)
+        df2_large_ints = _large_integer_dtypes(self.df2, self.join_columns)
+        if df1_large_ints:
+            df1 = df1.astype(
+                {col: _NULLABLE_INTEGER[name] for col, name in df1_large_ints.items()}
+            )
+        if df2_large_ints:
+            df2 = df2.astype(
+                {col: _NULLABLE_INTEGER[name] for col, name in df2_large_ints.items()}
+            )
+
         outer_join = df1.merge(
             df2,
             how="outer",
@@ -426,17 +444,28 @@ class PandasCompare(BaseCompare):
             df1_cols
         ].copy()
         self.df1_unq_rows.columns = self.df1.columns
+        if df1_large_ints:
+            self.df1_unq_rows = self.df1_unq_rows.astype(df1_large_ints)
 
         LOG.debug("Selecting df2 unique rows")
         self.df2_unq_rows = outer_join[outer_join["_merge"] == "right_only"][
             df2_cols
         ].copy()
         self.df2_unq_rows.columns = self.df2.columns
+        if df2_large_ints:
+            self.df2_unq_rows = self.df2_unq_rows.astype(df2_large_ints)
         LOG.info(f"Number of rows in df1 and not in df2: {len(self.df1_unq_rows)}")
         LOG.info(f"Number of rows in df2 and not in df1: {len(self.df2_unq_rows)}")
 
         LOG.debug("Selecting intersecting rows")
         self.intersect_rows = outer_join[outer_join["_merge"] == "both"].copy()
+        if df1_large_ints or df2_large_ints:
+            merged_names1 = dict(zip(self.df1.columns, df1_cols, strict=True))
+            merged_names2 = dict(zip(self.df2.columns, df2_cols, strict=True))
+            self.intersect_rows = self.intersect_rows.astype(
+                {merged_names1[col]: name for col, name in df1_large_ints.items()}
+                | {merged_names2[col]: name for col, name in df2_large_ints.items()}
+            )
         LOG.info(
             f"Number of rows in df1 and df2 (not necessarily equal): {len(self.intersect_rows)}"
         )
@@ -874,6 +903,33 @@ def get_merged_columns(
         else:
             raise ValueError("Column not found: %s", col)
     return columns
+
+
+def _large_integer_dtypes(
+    dataframe: pd.DataFrame, join_columns: List[str]
+) -> Dict[str, str]:
+    """Find the numpy integer columns with values that float64 may round.
+
+    Parameters
+    ----------
+    dataframe : Pandas.DataFrame
+        The dataframe to look at
+    join_columns : list
+        Columns to leave out, because a merge keeps the dtype of its join columns.
+
+    Returns
+    -------
+    dict
+        Maps each column holding a value of 2**53 or more in size to its dtype name.
+    """
+    limit = 2**53
+    return {
+        str(column): str(dtype)
+        for column, dtype in dataframe.dtypes.items()
+        if column not in join_columns
+        and str(dtype) in _NULLABLE_INTEGER
+        and (dataframe[column].max() >= limit or dataframe[column].min() <= -limit)
+    }
 
 
 def calculate_max_diff(col_1: "pd.Series[Any]", col_2: "pd.Series[Any]") -> float:
