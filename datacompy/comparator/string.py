@@ -57,7 +57,6 @@ except ImportError:
     SNOWFLAKE_STRING_TYPE = None
     SNOWFLAKE_DATE_TYPE = None
 
-DEFAULT_VALUE = "DATACOMPY_NULL"
 POLARS_STRING_TYPE = {"String", "Utf8"}
 POLARS_DATE_TYPE = {"Date", "Datetime"}
 
@@ -253,24 +252,18 @@ class PandasStringComparator(BaseComparator):
             col1 = pandas_normalize_string_column(col1, ignore_space, ignore_case)
             col2 = pandas_normalize_string_column(col2, ignore_space, ignore_case)
             try:
-                return pd.Series(
-                    (col1.fillna(DEFAULT_VALUE) == col2.fillna(DEFAULT_VALUE))
-                    | (col1.isnull() & col2.isnull())
-                )
+                return _pandas_null_safe_equal(col1, col2)
             except Exception:
                 try:
-                    # If fillna fails (e.g. Categorical), try casting to str first
-                    c1 = col1.astype("str")
-                    c2 = col2.astype("str")
-                    return pd.Series(
-                        (c1.fillna(DEFAULT_VALUE) == c2.fillna(DEFAULT_VALUE))
-                        | (c1.isnull() & c2.isnull())
+                    # If direct comparison fails (e.g. Categoricals with
+                    # differing categories), cast to str using original null masks.
+                    null1 = col1.isnull()
+                    null2 = col2.isnull()
+                    return _pandas_null_safe_equal(
+                        col1.astype("str"), col2.astype("str"), null1, null2
                     )
                 except Exception:
-                    try:
-                        return pd.Series(col1.astype("str") == col2.astype("str"))
-                    except Exception:
-                        return pd.Series(False, index=col1.index)
+                    return pd.Series(False, index=col1.index)
         # if both are mixed or dates
         elif (
             pd.api.types.infer_dtype(col1).startswith("mixed")
@@ -278,9 +271,10 @@ class PandasStringComparator(BaseComparator):
         ) or (col1_type in PANDAS_DATE_TYPES and col2_type in PANDAS_DATE_TYPES):
             # Handle mixed type columns by casting to a string and comparing
             try:
-                return pd.Series(
-                    col1.astype("str").fillna(DEFAULT_VALUE)
-                    == col2.astype("str").fillna(DEFAULT_VALUE)
+                null1 = col1.isnull()
+                null2 = col2.isnull()
+                return _pandas_null_safe_equal(
+                    col1.astype("str"), col2.astype("str"), null1, null2
                 )
             except Exception:
                 return pd.Series(False, index=col1.index)
@@ -574,6 +568,26 @@ def snowpark_normalize_string_column(
     return column
 
 
+def _pandas_null_safe_equal(
+    col1: "pd.Series[Any]",
+    col2: "pd.Series[Any]",
+    null1: "pd.Series[bool] | None" = None,
+    null2: "pd.Series[bool] | None" = None,
+) -> "pd.Series[bool]":
+    """Compare two Pandas Series element-wise without a null sentinel.
+
+    Two nulls compare equal and a null never equals a non-null value.
+    Pass pre-computed ``null1`` and ``null2`` masks when ``col1`` and ``col2``
+    were cast with ``astype("str")``, which converts nulls to text on pandas 2.
+    """
+    is_null1 = col1.isnull() if null1 is None else null1
+    is_null2 = col2.isnull() if null2 is None else null2
+    both_null = is_null1 & is_null2
+    neither_null = ~(is_null1 | is_null2)
+    eq = (col1 == col2).fillna(False).astype(bool)
+    return pd.Series((eq & neither_null) | both_null, index=col1.index, dtype=bool)
+
+
 def pandas_compare_string_and_date_columns(
     col_1: "pd.Series[Any]", col_2: "pd.Series[Any]"
 ) -> "pd.Series[bool]":
@@ -617,9 +631,10 @@ def pandas_compare_string_and_date_columns(
             )
         except Exception:
             try:
-                return pd.Series(
-                    obj_column.astype(str).fillna(DEFAULT_VALUE)
-                    == date_column.astype(str).fillna(DEFAULT_VALUE)
+                null1 = obj_column.isnull()
+                null2 = date_column.isnull()
+                return _pandas_null_safe_equal(
+                    obj_column.astype(str), date_column.astype(str), null1, null2
                 )
             except Exception:
                 return pd.Series(False, index=col_1.index)

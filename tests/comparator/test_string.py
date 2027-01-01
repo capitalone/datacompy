@@ -16,6 +16,7 @@
 from datetime import date, datetime, time
 from unittest import mock
 
+import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
@@ -390,3 +391,69 @@ def test_pandas_string_comparator_mixed_fallback_returns_booleans():
     assert result.dtype == bool
     assert result.tolist() == [False, False]
     assert result.index.tolist() == [7, 9]
+
+
+@pytest.mark.parametrize(
+    "dtype",
+    [None, object, pd.StringDtype("python"), pd.StringDtype("pyarrow")],
+)
+def test_pandas_string_comparator_null_does_not_match_datacompy_null(dtype):
+    comparator = PandasStringComparator()
+    col1 = pd.Series(["a", None, "DATACOMPY_NULL", None], dtype=dtype)
+    col2 = pd.Series(["a", "DATACOMPY_NULL", "DATACOMPY_NULL", None], dtype=dtype)
+
+    for left, right in [(col1, col2), (col2, col1)]:
+        result = comparator.compare(left, right, ignore_space=False, ignore_case=False)
+        assert result.dtype == bool
+        assert result.tolist() == [True, False, True, True]
+
+
+def test_pandas_string_comparator_null_does_not_match_normalized_sentinel():
+    comparator = PandasStringComparator()
+    col1 = pd.Series(["a", np.nan, np.nan])
+    col2 = pd.Series(["a", "datacompy_null", "  DATACOMPY_NULL  "])
+
+    result = comparator.compare(col1, col2, ignore_space=True, ignore_case=True)
+    assert result.dtype == bool
+    assert result.tolist() == [True, False, False]
+
+
+def test_pandas_string_comparator_categorical_null_does_not_match_sentinel():
+    comparator = PandasStringComparator()
+    col1 = pd.Series(
+        pd.Categorical(
+            ["a", None, None, "DATACOMPY_NULL", None],
+            categories=["a", "DATACOMPY_NULL"],
+        )
+    )
+    col2 = pd.Series(
+        pd.Categorical(
+            ["a", "DATACOMPY_NULL", "nan", "DATACOMPY_NULL", None],
+            categories=["a", "DATACOMPY_NULL", "nan"],
+        )
+    )
+
+    result = comparator.compare(col1, col2, ignore_space=False, ignore_case=False)
+    assert result.dtype == bool
+    assert result.tolist() == [True, False, False, True, True]
+
+
+def test_pandas_string_comparator_mixed_null_does_not_match_datacompy_null():
+    comparator = PandasStringComparator()
+    col1 = pd.Series([1, np.nan, np.nan, "DATACOMPY_NULL", None], dtype=object)
+    col2 = pd.Series(
+        [1, "DATACOMPY_NULL", "nan", "DATACOMPY_NULL", np.nan], dtype=object
+    )
+
+    result = comparator.compare(col1, col2)
+    assert result.dtype == bool
+    assert result.tolist() == [True, False, False, True, True]
+
+
+def test_pandas_compare_string_and_date_null_does_not_match_datacompy_null():
+    str_col = pd.Series(["not-a-date", "DATACOMPY_NULL", "NaT", None, "2023-01-01"])
+    date_col = pd.to_datetime(["2023-01-01", pd.NaT, pd.NaT, pd.NaT, "2023-01-01"])
+
+    result = pandas_compare_string_and_date_columns(str_col, date_col)
+    assert result.dtype == bool
+    assert result.tolist() == [False, False, False, True, True]

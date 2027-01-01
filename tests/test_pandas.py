@@ -3114,3 +3114,23 @@ def test_numeric_comparator_subclass_without_symmetric():
         comparators=[OldSignatureComparator()],
     )
     assert result.tolist() == [True, False]
+
+
+@pytest.mark.parametrize(
+    "literal,kwargs",
+    [
+        ("DATACOMPY_NULL", {}),
+        ("  datacompy_null  ", {"ignore_case": True, "ignore_spaces": True}),
+    ],
+)
+def test_pandas_compare_null_does_not_match_datacompy_null_literal(literal, kwargs):
+    left = pd.DataFrame({"b": [1, 2], "a": ["a", np.nan]})
+    right = pd.DataFrame({"b": [1, 2], "a": ["a", literal]})
+
+    for df1, df2 in [(left, right), (right, left)]:
+        compare = datacompy.PandasCompare(df1, df2, join_columns=["b"], **kwargs)
+        stat = next(x for x in compare.column_stats if x["column"] == "a")
+        assert not compare.matches()
+        assert compare.count_matching_rows() == 1
+        assert stat["null_diff"] == 1
+        assert stat["unequal_cnt"] == 1
